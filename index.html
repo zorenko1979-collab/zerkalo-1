@@ -146,7 +146,8 @@ $('chatsend').onclick=async()=>{
       },
       body:JSON.stringify({
         message,
-        history:chatHistory.slice(-12)
+        history:chatHistory.slice(-12),
+experienceProfile:$('experienceProfile')?.value || 'clean'
       })
     });
 
