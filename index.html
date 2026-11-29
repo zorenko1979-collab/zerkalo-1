@@ -50,6 +50,11 @@ textarea{width:100%;height:105px;margin-top:10px;border-radius:15px;border:1px s
   <div class="panel">
     <section class="chat" aria-label="Разговор с ЗЕРКАЛОМ">
       <h2>💬 Разговор с ЗЕРКАЛОМ</h2>
+      <label for="experienceProfile">📂 ОПЫТ</label>
+<select id="experienceProfile">
+  <option value="clean">Чистый ИИ</option>
+  <option value="demo">Тестовый жизненный опыт</option>
+</select>
       <div id="chatlog" class="chatlog" aria-live="polite"></div>
       <textarea id="chatmessage" maxlength="4000" placeholder="О чём поговорим?"></textarea>
       <button id="chatsend">Отправить сообщение</button>
