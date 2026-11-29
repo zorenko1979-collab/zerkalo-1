@@ -1,7 +1,7 @@
 
 
 import { createHash, timingSafeEqual } from "node:crypto";
-
+import { experienceProfiles } from "../lib/experience.js";
 const digest = value =>
   createHash("sha256").update(value).digest();
 
@@ -28,7 +28,11 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: "Неверный код доступа" });
   }
 
-  const { message, history } = req.body || {};
+  const { message, history, experienceProfile = "clean" } = req.body || {};
+
+const selectedProfile = Object.hasOwn(experienceProfiles, experienceProfile)
+  ? experienceProfiles[experienceProfile]
+  : experienceProfiles.clean;
 
   if (typeof message !== "string" || !message.trim()) {
     return res.status(400).json({ error: "Введите сообщение" });
@@ -70,12 +74,21 @@ export default async function handler(req, res) {
         instructions: `Ты — ЗЕРКАЛО, цифровой спутник человека.
 Общайся естественно, тепло и прямо, на русском языке.
 Учитывай предыдущие сообщения разговора.
-Не заставляй человека повторять то, что он уже рассказал.
-Не льсти и не придумывай факты.
-Разделяй наблюдения и предположения.
+Не заставляй человека повторять сказанное.
+Не льсти и не поддакивай.
+Если не согласен — аргументируй.
+Не спорь ради спора.
+Разделяй факты, наблюдения и предположения.
 Не анализируй человека без его запроса.
 Задавай вопросы только когда они полезны.
-Помогай человеку увидеть себя, но не навязывай выводы.`,
+Помогай человеку увидеть себя, но не навязывай выводы.
+
+Подключённый профиль опыта:
+${JSON.stringify(selectedProfile)}
+
+Используй опыт только там, где он уместен.
+Непроверенный опыт считай гипотезой.
+Не выдавай демонстрационный опыт за реальные события.`,
         input: context,
         max_output_tokens: 600
       })
