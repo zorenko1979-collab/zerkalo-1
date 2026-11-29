@@ -56,6 +56,9 @@ textarea{width:100%;height:105px;margin-top:10px;border-radius:15px;border:1px s
   <option value="demo">Опыт предпринимателя</option>
   <option value="freedom">Опыт свободной жизни</option>
 </select>
+      <label for="individualityFile">🧬 Индивидуальность</label>
+<input id="individualityFile" type="file" accept=".json">
+<div id="individualityStatus"></div>
       <div id="chatlog" class="chatlog" aria-live="polite"></div>
       <textarea id="chatmessage" maxlength="4000" placeholder="О чём поговорим?"></textarea>
       <button id="chatsend">Отправить сообщение</button>
@@ -100,7 +103,23 @@ let entries=[];
 
 const CHAT_KEY='zerkalo1_chat';
 let chatHistory=[];
+let individualityProfile = null;
 
+$('individualityFile').addEventListener('change', async (e) => {
+  try {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    individualityProfile = JSON.parse(await file.text());
+
+    $('individualityStatus').textContent =
+      '✅ Индивидуальность загружена';
+  } catch (err) {
+    individualityProfile = null;
+    $('individualityStatus').textContent =
+      '❌ Ошибка загрузки файла';
+  }
+});
 try{
   const saved=JSON.parse(localStorage.getItem(CHAT_KEY)||'[]');
   if(Array.isArray(saved)){
@@ -145,9 +164,11 @@ $('chatsend').onclick=async()=>{
         'X-Zerkalo-Access-Code':chatAccessCode
       },
       body:JSON.stringify({
-        message,
-        history:chatHistory.slice(-12),
-experienceProfile:$('experienceProfile')?.value || 'clean'
+    message,
+history:chatHistory.slice(-12),
+experienceProfile:$('experienceProfile')?.value || 'clean',
+individualityProfile: individualityProfile
+      
       })
     });
 
