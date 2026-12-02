@@ -59,6 +59,9 @@ textarea{width:100%;height:105px;margin-top:10px;border-radius:15px;border:1px s
       <label for="individualityFile">🧬 Индивидуальность</label>
 <input id="individualityFile" type="file" accept=".json">
 <div id="individualityStatus"></div>
+<button id="newConversation" type="button">
+  ➕ Новый разговор
+</button>
       <div id="chatlog" class="chatlog" aria-live="polite"></div>
       <textarea id="chatmessage" maxlength="4000" placeholder="О чём поговорим?"></textarea>
       <button id="chatsend">Отправить сообщение</button>
@@ -134,7 +137,27 @@ try{
 }
 
 let chatAccessCode='';
+$('newConversation').onclick = () => {
+  if ($('chatsend').disabled) return;
 
+  try {
+    if (chatHistory.length) {
+      localStorage.setItem(
+        'zerkalo_chat_archive_' + Date.now(),
+        JSON.stringify(chatHistory)
+      );
+    }
+    localStorage.setItem(CHAT_KEY, '[]');
+  } catch (e) {
+    alert('Ошибка сохранения разговора');
+    return;
+  }
+
+  chatHistory = [];
+  $('chatlog').textContent = '';
+  $('chatmessage').value = '';
+  $('chatstatus').textContent = 'Новый разговор начат';
+};
 function chatBubble(kind,text){
   const element=document.createElement('div');
   element.className='bubble '+kind;
