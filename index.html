@@ -59,6 +59,7 @@ textarea{width:100%;height:105px;margin-top:10px;border-radius:15px;border:1px s
       <label for="individualityFile">🧬 Индивидуальность</label>
 <input id="individualityFile" type="file" accept=".json" multiple>
 <div id="individualityStatus"></div>
+<div id="profileList"></div>
 <button id="newConversation" type="button">
   ➕ Новый разговор
 </button>
@@ -107,33 +108,70 @@ let entries=[];
 const CHAT_KEY='zerkalo1_chat';
 let chatHistory=[];
 let individualityProfile = null;
+function renderProfiles() {
+  const list = $('profileList');
+  list.textContent = '';
 
+  (individualityProfile || []).forEach((item, i) => {
+    const row = document.createElement('div');
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.checked = item.enabled !== false;
+
+    check.onchange = () => {
+      item.enabled = check.checked;
+    };
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '❌';
+
+    remove.onclick = () => {
+      individualityProfile.splice(i, 1);
+    renderProfiles();
+$('individualityStatus').textContent =
+  '✅ Загружено профилей: ' + individualityProfile.length;
+    };
+
+    row.append(check, ' ' + item.name + ' ', remove);
+    list.appendChild(row);
+  });
+  }
 $('individualityFile').addEventListener('change', async (e) => {
-  individualityProfile = null;
-
   try {
     const files = Array.from(e.target.files);
     if (!files.length) return;
 
-    if (files.length > 5 ||
-        files.reduce((sum, f) => sum + f.size, 0) > 262144) {
-      throw new Error('Слишком много данных');
-    }
-
-    individualityProfile = await Promise.all(
+    const added = await Promise.all(
       files.map(async (file) => ({
         name: file.name,
+        size: file.size,
+        enabled: true,
         profile: JSON.parse(await file.text())
       }))
     );
 
+    const combined = [
+      ...(individualityProfile || []),
+      ...added
+    ];
+
+    if (combined.length > 5 ||
+        combined.reduce((sum, f) => sum + f.size, 0) > 262144) {
+      throw new Error('Превышен лимит профилей');
+    }
+
+    individualityProfile = combined;
+    renderProfiles();
+
     $('individualityStatus').textContent =
-      '✅ Загружено профилей: ' + files.length;
+      '✅ Загружено профилей: ' + combined.length;
 
   } catch (err) {
-    individualityProfile = null;
     $('individualityStatus').textContent =
-      '❌ Ошибка загрузки профилей';
+      '❌ ' + err.message;
+  } finally {
+    e.target.value = '';
   }
 });
 
@@ -207,7 +245,10 @@ $('chatsend').onclick=async()=>{
     message,
 history:chatHistory.slice(-12),
 experienceProfile:$('experienceProfile')?.value || 'clean',
-individualityProfile: individualityProfile
+individualityProfile: (individualityProfile || [])
+  .some(item => item.enabled !== false)
+  ? individualityProfile.filter(item => item.enabled !== false)
+  : null
       
       })
     });
