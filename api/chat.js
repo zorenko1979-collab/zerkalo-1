@@ -99,7 +99,7 @@ ${JSON.stringify(selectedProfile)}
         }, ...context]
       : context,
         
-        max_output_tokens: 600
+        max_output_tokens: 2000
       })
     });
 
