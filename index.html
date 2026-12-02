@@ -57,7 +57,7 @@ textarea{width:100%;height:105px;margin-top:10px;border-radius:15px;border:1px s
   <option value="freedom">Опыт свободной жизни</option>
 </select>
       <label for="individualityFile">🧬 Индивидуальность</label>
-<input id="individualityFile" type="file" accept=".json">
+<input id="individualityFile" type="file" accept=".json" multiple>
 <div id="individualityStatus"></div>
 <button id="newConversation" type="button">
   ➕ Новый разговор
@@ -109,20 +109,37 @@ let chatHistory=[];
 let individualityProfile = null;
 
 $('individualityFile').addEventListener('change', async (e) => {
-  try {
-    const file = e.target.files[0];
-    if (!file) return;
+  individualityProfile = null;
 
-    individualityProfile = JSON.parse(await file.text());
+  try {
+    const files = Array.from(e.target.files);
+    if (!files.length) return;
+
+    if (files.length > 5 ||
+        files.reduce((sum, f) => sum + f.size, 0) > 262144) {
+      throw new Error('Слишком много данных');
+    }
+
+    individualityProfile = await Promise.all(
+      files.map(async (file) => ({
+        name: file.name,
+        profile: JSON.parse(await file.text())
+      }))
+    );
 
     $('individualityStatus').textContent =
-      '✅ Индивидуальность загружена';
+      '✅ Загружено профилей: ' + files.length;
+
   } catch (err) {
     individualityProfile = null;
     $('individualityStatus').textContent =
-      '❌ Ошибка загрузки файла';
+      '❌ Ошибка загрузки профилей';
   }
 });
+
+
+
+    
 try{
   const saved=JSON.parse(localStorage.getItem(CHAT_KEY)||'[]');
   if(Array.isArray(saved)){
