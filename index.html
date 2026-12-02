@@ -60,6 +60,10 @@ textarea{width:100%;height:105px;margin-top:10px;border-radius:15px;border:1px s
 <input id="individualityFile" type="file" accept=".json" multiple>
 <div id="individualityStatus"></div>
 <div id="profileList"></div>
+      <label>
+  <input type="checkbox" id="rememberProfiles">
+  Сохранять профили на этом устройстве
+      </label>
 <button id="newConversation" type="button">
   ➕ Новый разговор
 </button>
@@ -108,6 +112,46 @@ let entries=[];
 const CHAT_KEY='zerkalo1_chat';
 let chatHistory=[];
 let individualityProfile = null;
+  const PROFILES_KEY = 'zerkalo_profiles_v1';
+
+function saveProfiles() {
+  try {
+    if ($('rememberProfiles').checked) {
+      localStorage.setItem(
+        PROFILES_KEY,
+        JSON.stringify(individualityProfile || [])
+      );
+    } else {
+      localStorage.removeItem(PROFILES_KEY);
+    }
+  } catch (err) {
+    $('individualityStatus').textContent =
+      '❌ Ошибка сохранения профилей';
+  }
+}
+
+$('rememberProfiles').addEventListener(
+  'change', saveProfiles
+);
+try {
+  const saved = localStorage.getItem(PROFILES_KEY);
+
+  if (saved !== null) {
+    const profiles = JSON.parse(saved);
+
+    if (Array.isArray(profiles)) {
+      individualityProfile = profiles;
+      $('rememberProfiles').checked = true;
+      renderProfiles();
+
+      $('individualityStatus').textContent =
+        '✅ Восстановлено профилей: ' + profiles.length;
+    }
+  }
+} catch (err) {
+  $('individualityStatus').textContent =
+    '❌ Ошибка восстановления профилей';
+  }
 function renderProfiles() {
   const list = $('profileList');
   list.textContent = '';
@@ -120,6 +164,7 @@ function renderProfiles() {
 
     check.onchange = () => {
       item.enabled = check.checked;
+saveProfiles();
     };
 
     const remove = document.createElement('button');
@@ -131,6 +176,7 @@ function renderProfiles() {
     renderProfiles();
 $('individualityStatus').textContent =
   '✅ Загружено профилей: ' + individualityProfile.length;
+      saveProfiles();
     };
 
     row.append(check, ' ' + item.name + ' ', remove);
@@ -166,7 +212,7 @@ $('individualityFile').addEventListener('change', async (e) => {
 
     $('individualityStatus').textContent =
       '✅ Загружено профилей: ' + combined.length;
-
+saveProfiles();
   } catch (err) {
     $('individualityStatus').textContent =
       '❌ ' + err.message;
