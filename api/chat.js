@@ -29,7 +29,13 @@ export default async function handler(req, res) {
   }
 
   
-const { message, history, experienceProfile = "clean", individualityProfile = null } = req.body || {};
+const {
+  message,
+  history,
+  experienceProfile = "clean",
+  individualityProfile = null,
+  collectExperience = false
+} = req.body || {};
 const selectedProfile = Object.hasOwn(experienceProfiles, experienceProfile)
   ? experienceProfiles[experienceProfile]
   : experienceProfiles.clean;
@@ -121,10 +127,54 @@ ${JSON.stringify(selectedProfile)}
       .filter(item => item.type === "output_text")
       .map(item => item.text)
       .join("\n");
+let experience = null;
 
-    return res.status(200).json({
-      reply: reply || "Ответ не получен"
+if (collectExperience === true) {
+  try {
+    const r = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: "gpt-4.1-mini",
+        store: false,
+        instructions: `Извлеки из сообщения полезный опыт,
+идеи или явно выраженные предпочтения человека.
+Не выдумывай факты и особенности личности.
+Не сохраняй конфиденциальные и чувствительные сведения.
+Верни JSON с полем note.
+Если сохранять нечего, верни {"note":null}.`,
+        input: message.trim(),
+        text: { format: { type: "json_object" } },
+        max_output_tokens: 300
+      })
     });
+
+    if (r.ok) {
+      const d = await r.json();
+      const raw = (d.output || [])
+        .flatMap(x => x.content || [])
+        .filter(x => x.type === "output_text")
+        .map(x => x.text).join("");
+
+      const item = JSON.parse(raw);
+      if (typeof item.note === "string" && item.note.trim()) {
+        experience = {
+          note: item.note.trim().slice(0, 1000),
+          date: new Date().toISOString()
+        };
+      }
+    }
+  } catch (err) {
+    console.warn("Experience extraction failed");
+  }
+}
+    return res.status(200).json({
+  reply: reply || "Ответ не получен",
+  experience: experience
+});
   } catch (error) {
     console.error("ZERKALO_CONNECT", error?.name);
     return res.status(502).json({
