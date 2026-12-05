@@ -152,7 +152,8 @@ if (collectExperience === true) {
       })
     });
 
-    if (r.ok) {
+    console.log("EXPERIENCE_API_STATUS", r.status);
+if (r.ok) {
       const d = await r.json();
       const raw = (d.output || [])
         .flatMap(x => x.content || [])
@@ -171,6 +172,10 @@ if (collectExperience === true) {
     console.warn("Experience extraction failed");
   }
 }
+    console.log("EXPERIENCE_RESULT",
+  collectExperience === true,
+  Boolean(experience)
+);
     return res.status(200).json({
   reply: reply || "Ответ не получен",
   experience: experience
