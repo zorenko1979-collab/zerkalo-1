@@ -159,7 +159,23 @@ if (collectExperience === true) {
 Верни JSON с полем note.
 Если значимой информации нет, верни {"note":null}.`,
         input: "Верни результат в формате JSON.\n\n" + message.trim(),
-        text: { format: { type: "json_object" } },
+        text: {
+  format: {
+    type: "json_schema",
+    name: "experience",
+    strict: true,
+    schema: {
+      type: "object",
+      properties: {
+        note: {
+          type: ["string", "null"]
+        }
+      },
+      required: ["note"],
+      additionalProperties: false
+    }
+  }
+},
         max_output_tokens: 300
       })
     });
