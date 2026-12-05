@@ -60,6 +60,28 @@ textarea{width:100%;height:105px;margin-top:10px;border-radius:15px;border:1px s
 <input id="individualityFile" type="file" accept=".json" multiple>
 <div id="individualityStatus"></div>
 <div id="profileList"></div>
+      <div class="card">
+  <h3>🧬 Мой цифровой опыт</h3>
+
+  <label>
+    <input type="checkbox" id="collectExperience">
+    Автоматически накапливать опыт
+  </label>
+
+  <div id="experienceCount">
+    Накоплено наблюдений: 0
+  </div>
+
+  <button id="showExperience" type="button">
+    Посмотреть мой опыт
+  </button>
+
+  <button id="exportExperience" type="button">
+    Скачать мой цифровой профиль
+  </button>
+
+  <div id="experienceList"></div>
+      </div>
       <label>
   <input type="checkbox" id="rememberProfiles">
   Сохранять профили на этом устройстве
@@ -107,8 +129,97 @@ textarea{width:100%;height:105px;margin-top:10px;border-radius:15px;border:1px s
 const KEY='zerkalo1_entries';
 const $=id=>document.getElementById(id);
 let entries=[];
+const MY_EXPERIENCE_KEY = 'zerkalo_my_experience_v1';
+let myExperience = [];
 
+try {
+  const savedExperience = JSON.parse(
+    localStorage.getItem(MY_EXPERIENCE_KEY) || '[]'
+  );
 
+  if (Array.isArray(savedExperience)) {
+    myExperience = savedExperience;
+  }
+
+  $('experienceCount').textContent =
+    'Накоплено наблюдений: ' + myExperience.length;
+
+} catch (err) {
+  $('experienceCount').textContent =
+    '❌ Ошибка восстановления опыта';
+  }
+$('showExperience').onclick = () => {
+  const list = $('experienceList');
+  list.textContent = '';
+
+  if (!myExperience.length) {
+    list.textContent = 'Опыт пока не накоплен';
+    return;
+  }
+
+  myExperience.forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'card';
+
+    row.textContent =
+      (i + 1) + '. ' + item.note +
+      ' | ' + item.date +
+      ' | Не проверено';
+
+  const remove = document.createElement('button');
+remove.type = 'button';
+remove.textContent = '❌ Удалить';
+
+remove.onclick = () => {
+  if (!confirm('Удалить наблюдение?')) return;
+
+  const updated = myExperience.filter(x => x !== item);
+
+  try {
+    localStorage.setItem(
+      MY_EXPERIENCE_KEY,
+      JSON.stringify(updated)
+    );
+
+    myExperience = updated;
+
+    $('experienceCount').textContent =
+      'Накоплено наблюдений: ' + myExperience.length;
+
+    $('showExperience').click();
+
+  } catch (err) {
+    alert('Ошибка удаления наблюдения');
+  }
+};
+
+row.appendChild(remove);
+list.appendChild(row);
+  });
+};
+  $('exportExperience').onclick = () => {
+  const profile = {
+    format: 'ZERKALO',
+    version: '1.0',
+    type: 'human_experience',
+    exportedAt: new Date().toISOString(),
+    observations: myExperience
+  };
+
+  const blob = new Blob(
+    [JSON.stringify(profile, null, 2)],
+    { type: 'application/json' }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+
+  a.href = url;
+  a.download = 'ZERKALO_MY_EXPERIENCE.json';
+  a.click();
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
 const CHAT_KEY='zerkalo1_chat';
 let chatHistory=[];
 let individualityProfile = null;
@@ -290,6 +401,7 @@ $('chatsend').onclick=async()=>{
       body:JSON.stringify({
     message,
 history:chatHistory.slice(-12),
+collectExperience: $('collectExperience').checked,
 experienceProfile:$('experienceProfile')?.value || 'clean',
 individualityProfile: (individualityProfile || [])
   .some(item => item.enabled !== false)
@@ -314,7 +426,34 @@ individualityProfile: (individualityProfile || [])
     }
 
     const reply=data.reply;
+if ($('collectExperience').checked &&
+    typeof data.experience?.note === 'string' &&
+    data.experience.note.trim()) {
 
+  const note = data.experience.note.trim();
+
+  const updated = [...myExperience, {
+    note: note,
+    date: data.experience.date || new Date().toISOString(),
+    status: 'unverified'
+  }];
+
+  try {
+    localStorage.setItem(
+      MY_EXPERIENCE_KEY,
+      JSON.stringify(updated)
+    );
+
+    myExperience = updated;
+
+    $('experienceCount').textContent =
+      'Накоплено наблюдений: ' + myExperience.length;
+
+  } catch (err) {
+    $('experienceCount').textContent =
+      '❌ Ошибка сохранения опыта';
+  }
+  }
     chatBubble('me',message);
     chatBubble('ai',reply);
 
