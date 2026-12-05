@@ -146,7 +146,7 @@ if (collectExperience === true) {
 Не сохраняй конфиденциальные и чувствительные сведения.
 Верни JSON с полем note.
 Если сохранять нечего, верни {"note":null}.`,
-        input: message.trim(),
+        input: "Верни результат в формате JSON.\n\n" + message.trim(),
         text: { format: { type: "json_object" } },
         max_output_tokens: 300
       })
