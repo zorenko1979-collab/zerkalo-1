@@ -173,6 +173,10 @@ if (r.ok) {
         .map(x => x.text).join("");
 
       const item = JSON.parse(raw);
+  console.log("EXPERIENCE_NOTE_TYPE", typeof item.note);
+console.log("EXPERIENCE_NOTE_NULL", item.note === null);
+console.log("EXPERIENCE_NOTE_LENGTH",
+  typeof item.note === "string" ? item.note.trim().length : 0);
       if (typeof item.note === "string" && item.note.trim()) {
         experience = {
           note: item.note.trim().slice(0, 1000),
