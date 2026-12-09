@@ -36,6 +36,15 @@ textarea{width:100%;height:105px;margin-top:10px;border-radius:15px;border:1px s
 .bubble.ai{align-self:flex-start;background:#252729}
 .chat textarea{height:85px}
 .chat button:disabled{opacity:.45;cursor:wait}
+body {
+  font-family: system-ui, sans-serif;
+  background-image: linear-gradient(
+    150deg,
+    rgba(110, 150, 190, 0.15),
+    rgba(180, 160, 140, 0.08)
+  );
+  background-attachment: fixed;
+}
 </style>
 </head>
 <body>
@@ -50,6 +59,8 @@ textarea{width:100%;height:105px;margin-top:10px;border-radius:15px;border:1px s
   <div class="panel">
     <section class="chat" aria-label="Разговор с ЗЕРКАЛОМ">
       <h2>💬 Разговор с ЗЕРКАЛОМ</h2>
+     <details>
+  <summary>⚙ Настройки ЗЕРКАЛА</summary>
       <label for="experienceProfile">📂 ОПЫТ</label>
 <select id="experienceProfile">
   <option value="clean">Чистый ИИ</option>
@@ -89,6 +100,7 @@ textarea{width:100%;height:105px;margin-top:10px;border-radius:15px;border:1px s
 <button id="newConversation" type="button">
   ➕ Новый разговор
 </button>
+    </details>
       <div id="chatlog" class="chatlog" aria-live="polite"></div>
       <textarea id="chatmessage" maxlength="4000" placeholder="О чём поговорим?"></textarea>
       <button id="chatsend">Отправить сообщение</button>
