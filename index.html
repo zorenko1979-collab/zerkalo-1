@@ -423,38 +423,44 @@ $('chatsend').onclick=async()=>{
   const message=$('chatmessage').value.trim();
   if(!message||$('chatsend').disabled)return;
 
-  if(!chatAccessCode){
-    const code=prompt('Введи личный код доступа к ЗЕРКАЛУ:');
-    if(!code)return;
-    chatAccessCode=code;
-  }
+  
 
   $('chatsend').disabled=true;
   $('chatstatus').textContent='ЗЕРКАЛО думает…';
 
   try{
-    const response=await fetch('/api/chat',{
-      method:'POST',
-      headers:{
-        'Content-Type':'application/json',
-        'X-Zerkalo-Access-Code':chatAccessCode
-      },
-      body:JSON.stringify({
+    const sendRequest = (code = '') => fetch('/api/chat', {
+  method: 'POST',
+  credentials: 'same-origin',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-Zerkalo-Access-Code': code
+  },
+  body: JSON.stringify({
     message,
-history:chatHistory.slice(-12),
-collectExperience: $('collectExperience').checked,
-experienceProfile:$('experienceProfile')?.value || 'clean',
-individualityProfile: (individualityProfile || [])
-  .some(item => item.enabled !== false)
-  ? individualityProfile.filter(item => item.enabled !== false)
-  : null
-      
-      })
-    });
+    history: chatHistory.slice(-12),
+    collectExperience: $('collectExperience').checked,
+    experienceProfile: $('experienceProfile')?.value || 'clean',
+    individualityProfile: (individualityProfile || [])
+      .some(item => item.enabled !== false)
+      ? individualityProfile.filter(item => item.enabled !== false)
+      : null
+  })
+});
 
-    if(response.status===401){
-      chatAccessCode='';
-    }
+let response = await sendRequest();
+
+if (response.status === 401) {
+  const code = prompt('Введи личный код доступа к ЗЕРКАЛУ:');
+
+  if (!code) {
+    $('chatstatus').textContent = 'Вход отменён';
+    $('chatsend').disabled = false;
+    return;
+  }
+
+  response = await sendRequest(code);
+}
 
     const data=await response.json().catch(()=>null);
 
