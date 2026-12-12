@@ -1,6 +1,6 @@
 
 
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual, createHmac } from "node:crypto";
 import { experienceProfiles } from "../lib/experience.js";
 const digest = value =>
   createHash("sha256").update(value).digest();
@@ -21,12 +21,36 @@ export default async function handler(req, res) {
 
   const supplied = req.headers["x-zerkalo-access-code"];
 
+const sign = expires =>
+  createHmac("sha256", accessCode)
+    .update("zerkalo-session-v1:" + expires)
+    .digest("hex");
+
+const session = (req.headers.cookie || "").match(
+  /(?:^|;\s*)zerkalo_session=(\d{13})\.([a-f0-9]{64})(?:;|$)/
+);
+
+const sessionOK =
+  session &&
+  Number(session[1]) > Date.now() &&
+  timingSafeEqual(digest(session[2]), digest(sign(session[1])));
+
+if (!sessionOK) {
   if (
     typeof supplied !== "string" ||
     !timingSafeEqual(digest(supplied), digest(accessCode))
   ) {
     return res.status(401).json({ error: "Неверный код доступа" });
   }
+
+  const expires = Date.now() + 30 * 24 * 60 * 60 * 1000;
+
+  res.setHeader(
+    "Set-Cookie",
+    `zerkalo_session=${expires}.${sign(expires)}; HttpOnly; Secure; SameSite=Strict; Path=/api/chat; Max-Age=2592000`
+  );
+}
+  
 
   
 const {
