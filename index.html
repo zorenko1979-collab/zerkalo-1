@@ -439,6 +439,12 @@ $('chatsend').onclick=async()=>{
   body: JSON.stringify({
     message,
     history: chatHistory.slice(-12),
+personalMemory: $('collectExperience').checked
+  ? myExperience
+      .filter(item => typeof item.note === 'string')
+      .slice(-30)
+      .map(item => item.note)
+  : [],
     collectExperience: $('collectExperience').checked,
     experienceProfile: $('experienceProfile')?.value || 'clean',
     individualityProfile: (individualityProfile || [])
