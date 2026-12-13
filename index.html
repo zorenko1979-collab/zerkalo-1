@@ -205,7 +205,7 @@ $('showExperience').onclick = () => {
     row.textContent =
       (i + 1) + '. ' + item.note +
       ' | ' + item.date +
-      ' | Не проверено';
+      ' | ' + (item.status === 'confirmed' ? 'Подтверждено' : 'Не проверено');
 
   const remove = document.createElement('button');
 remove.type = 'button';
@@ -419,6 +419,45 @@ function chatBubble(kind,text){
   $('chatlog').scrollTop=$('chatlog').scrollHeight;
 }
 
+// Validate all model-proposed changes locally; only the user can approve replacements.
+function applyMemoryOperation(operation, snapshot) {
+  if (typeof operation.note !== 'string' || !operation.note.trim()) return;
+  const note = operation.note.trim();
+  const action = operation.action || 'add'; // compatible with the older API
+  if (note.length > 1000 || !['add', 'change', 'merge', 'correct'].includes(action)) return;
+  const targets = operation.targets || [];
+  const replacing = action === 'merge' || action === 'correct';
+  if (!Array.isArray(targets) || new Set(targets).size !== targets.length ||
+      !targets.every(i => Number.isInteger(i) && i >= 0 && i < snapshot.length) ||
+      (replacing ? !targets.length : targets.length)) return;
+  const selected = targets.map(i => snapshot[i]);
+  if (!selected.every(item => myExperience.includes(item))) return;
+  const normalize = value => value.normalize('NFC').toLocaleLowerCase('ru-RU')
+    .trim().replace(/\s+/g, ' ').replace(/[.!?…]+$/u, '').trim();
+  const remaining = myExperience.filter(item => !selected.includes(item));
+  const exists = remaining.some(item => item && typeof item.note === 'string' &&
+    normalize(item.note) === normalize(note));
+  if (exists && action !== 'correct') return;
+  if (replacing) {
+    const title = action === 'correct' ? 'Исправить ошибочные наблюдения?' : 'Объединить наблюдения?';
+    const previous = selected.map(item => '• ' + item.note).join('\n');
+    if (!confirm(title + '\n\nБыло:\n' + previous + '\n\nБудет:\n' + note)) return;
+  }
+  const updated = exists ? remaining : [...remaining, {
+    note,
+    date: operation.date || new Date().toISOString(),
+    status: replacing ? 'confirmed' : 'unverified'
+  }];
+  try {
+    localStorage.setItem(MY_EXPERIENCE_KEY, JSON.stringify(updated));
+    myExperience = updated;
+    $('experienceCount').textContent = 'Накоплено наблюдений: ' + myExperience.length;
+    if ($('experienceList').childNodes.length) $('showExperience').click();
+  } catch (err) {
+    $('experienceCount').textContent = '❌ Ошибка сохранения опыта';
+  }
+}
+
 $('chatsend').onclick=async()=>{
   const message=$('chatmessage').value.trim();
   if(!message||$('chatsend').disabled)return;
@@ -429,6 +468,11 @@ $('chatsend').onclick=async()=>{
   $('chatstatus').textContent='ЗЕРКАЛО думает…';
 
   try{
+    const collecting = $('collectExperience').checked;
+    // Snapshot keeps returned indices tied to the exact records sent.
+    const memorySnapshot = collecting ? myExperience
+      .filter(item => item && typeof item.note === 'string' && item.note.trim())
+      .slice(-30) : [];
     const sendRequest = (code = '') => fetch('/api/chat', {
   method: 'POST',
   credentials: 'same-origin',
@@ -439,13 +483,9 @@ $('chatsend').onclick=async()=>{
   body: JSON.stringify({
     message,
     history: chatHistory.slice(-12),
-personalMemory: $('collectExperience').checked
-  ? myExperience
-      .filter(item => typeof item.note === 'string')
-      .slice(-30)
-      .map(item => item.note)
-  : [],
-    collectExperience: $('collectExperience').checked,
+    personalMemory: memorySnapshot.map(item => item.note),
+    collectExperience: collecting,
+    memoryActions: true,
     experienceProfile: $('experienceProfile')?.value || 'clean',
     individualityProfile: (individualityProfile || [])
       .some(item => item.enabled !== false)
@@ -479,34 +519,9 @@ if (response.status === 401) {
     }
 
     const reply=data.reply;
-if ($('collectExperience').checked &&
-    typeof data.experience?.note === 'string' &&
-    data.experience.note.trim()) {
-
-  const note = data.experience.note.trim();
-
-  const updated = [...myExperience, {
-    note: note,
-    date: data.experience.date || new Date().toISOString(),
-    status: 'unverified'
-  }];
-
-  try {
-    localStorage.setItem(
-      MY_EXPERIENCE_KEY,
-      JSON.stringify(updated)
-    );
-
-    myExperience = updated;
-
-    $('experienceCount').textContent =
-      'Накоплено наблюдений: ' + myExperience.length;
-
-  } catch (err) {
-    $('experienceCount').textContent =
-      '❌ Ошибка сохранения опыта';
-  }
-  }
+    if (collecting && $('collectExperience').checked && data.experience) {
+      applyMemoryOperation(data.experience, memorySnapshot);
+    }
     chatBubble('me',message);
     chatBubble('ai',reply);
 
