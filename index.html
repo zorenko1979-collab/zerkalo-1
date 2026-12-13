@@ -130,6 +130,15 @@ body {
       <div id="chatlog" class="chatlog" aria-live="polite"></div>
       <textarea id="chatmessage" maxlength="4000" placeholder="О чём поговорим?"></textarea>
       <button id="chatsend">Отправить сообщение</button>
+      <div id="memoryReview" class="card" hidden>
+        <strong id="memoryReviewTitle"></strong>
+        <p id="memoryReviewText" style="white-space:pre-wrap"></p>
+        <div class="row">
+          <button id="memoryApprove" type="button">Подтвердить</button>
+          <button id="memoryReject" type="button">Отменить</button>
+        </div>
+      </div>
+      <div class="status" id="memoryStatus" role="status"></div>
       <div class="small" id="chatstatus" role="status">Помню текущий разговор. После обновления страницы память очищается.</div>
     </section>
     <details>
@@ -217,6 +226,11 @@ remove.onclick = () => {
   const updated = myExperience.filter(x => x !== item);
 
   try {
+    const stored = JSON.parse(localStorage.getItem(MY_EXPERIENCE_KEY) || '[]');
+    if (JSON.stringify(stored) !== JSON.stringify(myExperience)) {
+      alert('Память изменилась в другой вкладке. Обнови страницу.');
+      return;
+    }
     localStorage.setItem(
       MY_EXPERIENCE_KEY,
       JSON.stringify(updated)
@@ -419,11 +433,55 @@ function chatBubble(kind,text){
   $('chatlog').scrollTop=$('chatlog').scrollHeight;
 }
 
-// Validate all model-proposed changes locally; only the user can approve replacements.
+// Keep the approval in the page, rather than a browser-controlled modal.
+let pendingMemory = null;
+function memoryStatus(text) { $('memoryStatus').textContent = text; }
+function closeMemoryReview() {
+  pendingMemory = null;
+  $('memoryReview').hidden = true;
+  $('memoryReviewText').textContent = '';
+  $('chatsend').disabled = false;
+}
+function saveMemoryUpdate(updated, replacing, expected) {
+  try {
+    const stored = JSON.parse(localStorage.getItem(MY_EXPERIENCE_KEY) || '[]');
+    if (!Array.isArray(stored) || JSON.stringify(stored) !== expected) {
+      memoryStatus('Память изменилась в другой вкладке. Обнови страницу и повтори запрос.');
+      return false;
+    }
+    localStorage.setItem(MY_EXPERIENCE_KEY, JSON.stringify(updated));
+    const check = JSON.parse(localStorage.getItem(MY_EXPERIENCE_KEY));
+    if (JSON.stringify(check) !== JSON.stringify(updated)) throw new Error('verification');
+    const before = myExperience.length;
+    myExperience = updated;
+    $('experienceCount').textContent = 'Накоплено наблюдений: ' + myExperience.length;
+    if ($('experienceList').childNodes.length) $('showExperience').click();
+    memoryStatus((replacing ? '✅ Память обновлена: ' : '✅ Наблюдение сохранено: ') + before + ' → ' + updated.length);
+    return true;
+  } catch (err) {
+    memoryStatus('❌ Не удалось подтвердить сохранение. Обнови страницу и проверь наблюдения.');
+    return false;
+  }
+}
+$('memoryApprove').onclick = () => {
+  if (!pendingMemory) return;
+  const proposal = pendingMemory;
+  if (!$('collectExperience').checked) {
+    memoryStatus('Накопление опыта выключено. Память не изменена.');
+  } else {
+    saveMemoryUpdate(proposal.updated, true, proposal.expected);
+  }
+  closeMemoryReview();
+};
+$('memoryReject').onclick = () => {
+  if (!pendingMemory) return;
+  memoryStatus('Изменение отменено. Память не изменена.');
+  closeMemoryReview();
+};
 function applyMemoryOperation(operation, snapshot) {
   if (typeof operation.note !== 'string' || !operation.note.trim()) return;
   const note = operation.note.trim();
-  const action = operation.action || 'add'; // compatible with the older API
+  const action = operation.action || 'add';
   if (note.length > 1000 || !['add', 'change', 'merge', 'correct'].includes(action)) return;
   const targets = operation.targets || [];
   const replacing = action === 'merge' || action === 'correct';
@@ -431,36 +489,40 @@ function applyMemoryOperation(operation, snapshot) {
       !targets.every(i => Number.isInteger(i) && i >= 0 && i < snapshot.length) ||
       (replacing ? !targets.length : targets.length)) return;
   const selected = targets.map(i => snapshot[i]);
-  if (!selected.every(item => myExperience.includes(item))) return;
+  if (!selected.every(item => myExperience.includes(item))) {
+    memoryStatus('Память изменилась. Повтори запрос.');
+    return;
+  }
   const normalize = value => value.normalize('NFC').toLocaleLowerCase('ru-RU')
     .trim().replace(/\s+/g, ' ').replace(/[.!?…]+$/u, '').trim();
   const remaining = myExperience.filter(item => !selected.includes(item));
   const exists = remaining.some(item => item && typeof item.note === 'string' &&
     normalize(item.note) === normalize(note));
-  if (exists && action !== 'correct') return;
-  if (replacing) {
-    const title = action === 'correct' ? 'Исправить ошибочные наблюдения?' : 'Объединить наблюдения?';
-    const previous = selected.map(item => '• ' + item.note).join('\n');
-    if (!confirm(title + '\n\nБыло:\n' + previous + '\n\nБудет:\n' + note)) return;
-  }
+  if (exists && !replacing) return;
   const updated = exists ? remaining : [...remaining, {
     note,
     date: operation.date || new Date().toISOString(),
     status: replacing ? 'confirmed' : 'unverified'
   }];
-  try {
-    localStorage.setItem(MY_EXPERIENCE_KEY, JSON.stringify(updated));
-    myExperience = updated;
-    $('experienceCount').textContent = 'Накоплено наблюдений: ' + myExperience.length;
-    if ($('experienceList').childNodes.length) $('showExperience').click();
-  } catch (err) {
-    $('experienceCount').textContent = '❌ Ошибка сохранения опыта';
+  const expected = JSON.stringify(myExperience);
+  if (!replacing) {
+    saveMemoryUpdate(updated, false, expected);
+    return;
   }
+  pendingMemory = {updated, expected};
+  $('memoryReviewTitle').textContent = action === 'correct' ? 'Исправить ошибочные наблюдения?' : 'Объединить наблюдения?';
+  $('memoryReviewText').textContent = 'Было:\n' + selected.map(item => '• ' + item.note).join('\n') +
+    '\n\nБудет:\n' + note + '\n\nКоличество: ' + myExperience.length + ' → ' + updated.length;
+  $('memoryReview').hidden = false;
+  $('chatsend').disabled = true;
+  memoryStatus('Подтверди изменение или отмени его.');
+  $('memoryReview').scrollIntoView({block:'nearest'});
 }
 
 $('chatsend').onclick=async()=>{
   const message=$('chatmessage').value.trim();
-  if(!message||$('chatsend').disabled)return;
+  if(!message||$('chatsend').disabled||pendingMemory)return;
+  memoryStatus('');
 
   
 
@@ -547,7 +609,7 @@ try{
   }catch(e){
     $('chatstatus').textContent='Не удалось получить ответ: '+e.message;
   }finally{
-    $('chatsend').disabled=false;
+    $('chatsend').disabled=Boolean(pendingMemory);
   }
 };
 
