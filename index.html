@@ -1,135 +1,174 @@
-
-
 <!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#111">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#101214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ЗЕРКАЛО">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>ЗЕРКАЛО 1</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#101214;color:#eee;font-family:system-ui,-apple-system,sans-serif}
-main{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px}
-.mirror{width:min(410px,92vw);height:55vh;min-height:400px;border-radius:48% 48% 44% 44%;background:radial-gradient(ellipse at 50% 40%,#a1a7ac 0,#697177 27%,#343a3f 60%,#17191c 100%);box-shadow:inset 0 0 80px #0008,0 12px 40px #0008;display:flex;align-items:center;justify-content:center;text-align:center}
-.logo{font-size:27px;letter-spacing:8px}
-.hint{margin-top:12px;opacity:.5}
-.panel{width:min(410px,92vw);margin-top:18px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --app-h:100vh;
+  --chat-font:16px;
+  --chat-color:#f2f4f3;
+  --chat-align:left;
+  --glass:rgba(40,48,47,.42);
+  --glass-strong:rgba(28,34,34,.62);
+  --glass-border:rgba(255,255,255,.14);
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-t:env(safe-area-inset-top,0px);
+}
+@supports (height:100dvh){:root{--app-h:100dvh}}
+html,body{margin:0;height:100%;overflow:hidden;background:#101214;color:#eee;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+
+/* ---------- фон ---------- */
+#bg{position:fixed;inset:0;z-index:0;background:#1d2a2a;overflow:hidden}
+#bgImage,#bgVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#bgVideo{transform:scaleX(-1)}
+#bg.mode-image #bgImage,#bg.mode-custom #bgImage{display:block}
+#bg.mode-mirror #bgVideo{display:block}
+#bgShade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18) 0,rgba(0,0,0,0) 30%,rgba(0,0,0,.25) 100%);pointer-events:none}
+
+/* ---------- каркас ---------- */
+.app{position:fixed;left:0;right:0;top:0;height:var(--app-h);z-index:1;display:flex;flex-direction:column;
+  padding:calc(var(--safe-t) + 14px) 14px 0}
+.brand{flex:none;text-align:center;font-size:15px;letter-spacing:.55em;color:rgba(255,255,255,.82);
+  padding:6px 0 8px;text-shadow:0 1px 6px rgba(0,0,0,.45);user-select:none}
+.brand span{opacity:.55;letter-spacing:0;margin:0 .6em}
+body.hide-logo .brand{visibility:hidden;height:0;padding:0}
+.stage{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;max-width:640px;width:100%;margin:0 auto}
+body.pos-top .stage{justify-content:flex-start}
+body.pos-center .stage{justify-content:center}
+.chat{display:flex;flex-direction:column;min-height:0;max-height:100%}
+.chat > h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.chatlog{overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:6px 2px 10px;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.chatlog::-webkit-scrollbar{display:none}
+.bubble{max-width:86%;padding:12px 16px;border-radius:20px;white-space:pre-wrap;overflow-wrap:anywhere;
+  font-size:var(--chat-font);line-height:1.45;color:var(--chat-color);text-align:var(--chat-align);
+  background:var(--glass);border:1px solid var(--glass-border);
+  -webkit-backdrop-filter:blur(14px) saturate(120%);backdrop-filter:blur(14px) saturate(120%);
+  box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.bubble.me{align-self:flex-end;border-bottom-right-radius:8px}
+.bubble.ai{align-self:flex-start;border-bottom-left-radius:8px;background:var(--glass-strong)}
+body.align-center .bubble{align-self:center}
+body.no-frame .bubble{background:transparent;border-color:transparent;box-shadow:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.55)}
+body.hide-status #chatstatus:not(.is-alert){display:none}
+#chatstatus{font-size:12px;color:rgba(255,255,255,.7);text-align:center;min-height:16px;padding:2px 8px 6px;
+  text-shadow:0 1px 4px rgba(0,0,0,.6)}
+
+/* ---------- нижня панель ---------- */
+.composer{flex:none;display:flex;align-items:flex-end;gap:4px;max-width:640px;width:100%;margin:0 auto calc(var(--safe-b) + 12px);
+  padding:6px 6px 6px 18px;border-radius:28px;background:var(--glass-strong);border:1px solid var(--glass-border);
+  -webkit-backdrop-filter:blur(18px) saturate(120%);backdrop-filter:blur(18px) saturate(120%)}
+.composer textarea{flex:1;min-width:0;height:auto;min-height:44px;max-height:120px;margin:0;padding:11px 0;border:0;outline:0;resize:none;
+  background:transparent;color:#fff;font:inherit;font-size:16px;line-height:22px;border-radius:0}
+.composer textarea::placeholder{color:rgba(255,255,255,.55)}
+.icon-btn{flex:none;width:44px;height:44px;padding:0;margin:0;border:0;border-radius:50%;background:transparent;color:#fff;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;opacity:.9}
+.icon-btn:active{background:rgba(255,255,255,.12)}
+.icon-btn svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.composer .sep{flex:none;width:1px;height:28px;background:rgba(255,255,255,.22);margin:8px 2px}
+#chatsend{display:none;background:rgba(255,255,255,.92);color:#1b2423;opacity:1}
+#chatsend:disabled{opacity:.45;cursor:wait}
+.composer.has-text #chatsend{display:inline-flex}
+.composer.has-text #micBtn,.composer.has-text #kbdBtn{display:none}
+
+/* ---------- кнопка дзеркала після перезапуску ---------- */
+#mirrorResume{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:2;display:none;width:auto;
+  padding:14px 22px;border-radius:24px;border:1px solid var(--glass-border);background:var(--glass-strong);color:#fff;font-size:16px;
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#mirrorResume.show{display:block}
+body.sheet-open #mirrorResume{display:none}
+
+/* ---------- шторка меню ---------- */
+#sheetBackdrop{position:fixed;inset:0;z-index:3;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .2s}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:4;max-height:86%;max-height:calc(var(--app-h) * .88);display:flex;flex-direction:column;
+  background:#161a1b;border-top-left-radius:22px;border-top-right-radius:22px;border:1px solid rgba(255,255,255,.08);
+  transform:translateY(105%);transition:transform .25s ease;padding-bottom:var(--safe-b);max-width:720px;margin:0 auto}
+body.sheet-open #sheet{transform:none}
+body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
+.sheet-head{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
+.sheet-tabs{flex:1;display:flex;gap:6px;overflow-x:auto}
+.sheet-tabs button{width:auto;flex:none;padding:8px 12px;border-radius:18px;font-size:14px;border:1px solid #3a3f44;background:transparent;color:#ccc}
+.sheet-tabs button.active{background:#e9ecea;color:#151a1a;border-color:#e9ecea}
+#sheetClose{flex:none}
+.sheet-body{overflow-y:auto;padding:6px 16px 18px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.pane{display:none}
+.pane.active{display:block}
+.pane h3{font-size:15px;margin:16px 0 8px;font-weight:600}
+.pane label{display:block;margin:10px 0 6px;font-size:14px;color:#ddd}
+.pane select,.pane input[type=file]{width:100%;font-size:15px;padding:10px;border-radius:12px;border:1px solid #444;background:#191b1e;color:#fff}
+
+/* наявні елементи (стилі з попередньої версії) */
+.sheet-body button{width:100%;border:1px solid #444;background:#202326;color:#eee;border-radius:15px;padding:14px 10px;font-size:15px;cursor:pointer;margin:4px 0}
+.sheet-body button:active{background:#303438}
+.sheet-body textarea{width:100%;height:105px;margin-top:10px;border-radius:15px;border:1px solid #444;background:#191b1e;color:#fff;padding:13px;font-size:16px;resize:vertical}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-button{width:100%;border:1px solid #444;background:#202326;color:#eee;border-radius:15px;padding:15px 10px;font-size:15px;cursor:pointer}
-button:active{background:#303438}
-textarea{width:100%;height:105px;margin-top:10px;border-radius:15px;border:1px solid #444;background:#191b1e;color:#fff;padding:13px;font-size:16px;resize:vertical}
+.row button,.tools button,.actions button{margin:0}
 .actions{display:none;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
-.status{text-align:center;min-height:24px;margin:12px 0;color:#aaa;font-size:14px;overflow-wrap:anywhere}
-.card,.pattern{background:#1a1c1f;border:1px solid #303338;border-radius:14px;padding:13px;margin:8px 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
-.date{font-size:11px;opacity:.55;margin-bottom:6px}
-.small{font-size:12px;opacity:.65}
-.danger{opacity:.65;font-size:12px;margin-top:14px}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
 .wide{margin-top:9px}
 #input{display:none}
-.chat{margin-top:14px;border:1px solid #303338;border-radius:16px;padding:13px;background:#17191c}
-.chat h2{font-size:17px;font-weight:600;margin:2px 0 8px}
-.chatlog{max-height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
-.bubble{max-width:93%;padding:10px 12px;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
-.bubble.me{align-self:flex-end;background:#303a42}
-.bubble.ai{align-self:flex-start;background:#252729}
-.chat textarea{height:85px}
-.chat button:disabled{opacity:.45;cursor:wait}
-body {
-  font-family: system-ui, sans-serif;
-  background-image: linear-gradient(
-    150deg,
-    rgba(110, 150, 190, 0.15),
-    rgba(180, 160, 140, 0.08)
-  );
-  background-attachment: fixed;
-}
-.mirror {
-  width: min(210px, 60vw);
-  height: 210px;
-  min-height: 0;
-  border-radius: 50%;
-  margin: 20px auto;
-}
+.status{text-align:center;min-height:24px;margin:12px 0;color:#aaa;font-size:14px;overflow-wrap:anywhere}
+.card,.pattern{background:#1a1c1f;border:1px solid #303338;border-radius:14px;padding:13px;margin:8px 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.card h3{margin-top:0}
+.date{font-size:11px;opacity:.55;margin-bottom:6px}
+.small{font-size:12px;opacity:.65}
+.sheet-body .danger{opacity:.7;font-size:13px;margin-top:14px}
 
-.logo {
-  font-size: 20px;
-  letter-spacing: 4px;
-}
+/* ---------- панель «Оформление» ---------- */
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{width:auto;flex:1;min-width:0;margin:0;padding:11px 8px;font-size:14px}
+.seg button.on{background:#e9ecea;color:#151a1a;border-color:#e9ecea}
+.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.thumbs button{margin:0;padding:0;aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:#222 center/cover no-repeat;border:2px solid transparent;position:relative}
+.thumbs button.on{border-color:#e9ecea}
+.thumbs button span{position:absolute;left:0;right:0;bottom:0;font-size:11px;padding:4px 2px;background:rgba(0,0,0,.45);color:#fff}
+.swatches{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.swatches button{width:36px;height:36px;margin:0;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
+.swatches button.on{border-color:#fff;box-shadow:0 0 0 2px #101214 inset}
+.swatches input[type=color]{width:40px;height:40px;padding:0;border:0;background:none}
+.range{width:100%}
+.switch{display:flex !important;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+.switch input{width:22px;height:22px}
+.note{font-size:12px;color:#9aa;margin:6px 0}
+#mirrorMsg{font-size:13px;color:#f0c27b;min-height:0;margin:6px 0}
 
-.hint {
-  font-size: 12px;
-  padding: 0 18px;
-}
-
-.panel {
-  width: 100%;
-  max-width: 600px;
-}
-
-.chatlog {
-  max-height: 50vh;
-}
+/* Панель управления памятью (из memory-v3-fix) */
+#memoryReview[hidden]{display:none!important}
+#memoryReview{flex:none;max-height:42vh;max-height:42dvh;overflow-y:auto;margin:4px 0;padding:12px;
+  background:rgba(20,25,27,.94);color:#fff;border-color:rgba(255,255,255,.22)}
+#memoryReviewText{margin:8px 0;overflow-wrap:anywhere}
+#memoryReview .row button{min-height:44px;padding:10px 6px;border:1px solid #777;border-radius:12px;background:#252e30;color:#fff;font-size:14px;cursor:pointer}
+#memoryReview #memoryApprove{background:#e9ecea;color:#151a1a}
+#memoryStatus{flex:none;margin:2px 0;padding:2px 6px;min-height:0;color:#fff;text-shadow:0 1px 4px #000,0 0 8px #000;font-size:12px}
+#memoryStatus:empty{display:none}
 </style>
 </head>
 <body>
-<main>
-  <div class="mirror">
-    <div>
-      <div class="logo">ЗЕРКАЛО</div>
-      <div class="hint">Я слушаю. Анализирую только по запросу.</div>
-    </div>
-  </div>
+<div id="bg" class="mode-image">
+  <img id="bgImage" alt="">
+  <video id="bgVideo" playsinline muted autoplay></video>
+  <div id="bgShade"></div>
+</div>
 
-  <div class="panel">
+<button id="mirrorResume" type="button">Включить зеркало</button>
+
+<div class="app" id="app">
+  <div class="brand" aria-hidden="true"><span>—</span>ЗЕРКАЛО<span>—</span></div>
+
+  <div class="stage" id="stage">
     <section class="chat" aria-label="Разговор с ЗЕРКАЛОМ">
-      <h2>💬 Разговор с ЗЕРКАЛОМ</h2>
-     <details>
-  <summary>⚙ Настройки ЗЕРКАЛА</summary>
-      <label for="experienceProfile">📂 ОПЫТ</label>
-<select id="experienceProfile">
-  <option value="clean">Чистый ИИ</option>
-  <option value="demo">Опыт предпринимателя</option>
-  <option value="freedom">Опыт свободной жизни</option>
-</select>
-      <label for="individualityFile">🧬 Индивидуальность</label>
-<input id="individualityFile" type="file" accept=".json" multiple>
-<div id="individualityStatus"></div>
-<div id="profileList"></div>
-      <div class="card">
-  <h3>🧬 Мой цифровой опыт</h3>
-
-  <label>
-    <input type="checkbox" id="collectExperience">
-    Автоматически накапливать опыт
-  </label>
-
-  <div id="experienceCount">
-    Накоплено наблюдений: 0
-  </div>
-
-  <button id="showExperience" type="button">
-    Посмотреть мой опыт
-  </button>
-
-  <button id="exportExperience" type="button">
-    Скачать мой цифровой профиль
-  </button>
-
-  <div id="experienceList"></div>
-      </div>
-      <label>
-  <input type="checkbox" id="rememberProfiles">
-  Сохранять профили на этом устройстве
-      </label>
-<button id="newConversation" type="button">
-  ➕ Новый разговор
-</button>
-    </details>
+      <h2>Разговор с ЗЕРКАЛОМ</h2>
       <div id="chatlog" class="chatlog" aria-live="polite"></div>
-      <textarea id="chatmessage" maxlength="4000" placeholder="О чём поговорим?"></textarea>
-      <button id="chatsend">Отправить сообщение</button>
       <div id="memoryReview" class="card" hidden>
         <strong id="memoryReviewTitle"></strong>
         <p id="memoryReviewText" style="white-space:pre-wrap"></p>
@@ -141,37 +180,155 @@ body {
       <div class="status" id="memoryStatus" role="status"></div>
       <div class="small" id="chatstatus" role="status">Помню текущий разговор. После обновления страницы память очищается.</div>
     </section>
-    <details>
-  <summary>☰ Записи и инструменты</summary>
-    <div class="row">
-      <button id="voice">🎙️ Сказать</button>
-      <button id="write">⌨️ Написать</button>
-      <button id="patterns">🔍 Найти закономерности</button>
-      <button id="show">📖 Мои записи</button>
-    </div>
-
-    <textarea id="input" placeholder="Что хочешь сохранить?"></textarea>
-
-    <div class="actions" id="actions">
-      <button id="save">Сохранить</button>
-      <button id="cancel">Отмена</button>
-    </div>
-
-    <button class="wide" id="send">📤 Передать записи для анализа</button>
-
-    <div class="tools">
-      <button id="backup">💾 Скачать резервную копию</button>
-      <button id="restore">📥 Восстановить записи</button>
-    </div>
-    <input id="file" type="file" accept=".json,application/json" hidden>
-
-    <div class="status" id="status" aria-live="polite"></div>
-    <div id="result"></div>
-    <div id="entries"></div>
-    <button class="danger" id="clear">Удалить все записи</button>
-    </details>
   </div>
-</main>
+
+  <div class="composer" id="composer">
+    <textarea id="chatmessage" maxlength="4000" rows="1" placeholder="Напиши сообщение…" aria-label="Сообщение"></textarea>
+    <button id="micBtn" class="icon-btn" type="button" aria-label="Сказать (запись голосом)">
+      <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg>
+    </button>
+    <button id="kbdBtn" class="icon-btn" type="button" aria-label="Мои записи">
+      <svg viewBox="0 0 24 24"><rect x="5.5" y="3" width="14" height="18" rx="2"/><path d="M3.5 7h3M3.5 12h3M3.5 17h3M9.5 8h6.5M9.5 11.5h6.5M9.5 15h4"/></svg>
+    </button>
+    <button id="chatsend" class="icon-btn" type="button" aria-label="Отправить сообщение">
+      <svg viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
+    </button>
+    <span class="sep"></span>
+    <button id="menuBtn" class="icon-btn" type="button" aria-label="Меню" aria-controls="sheet" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+  </div>
+</div>
+
+<div id="sheetBackdrop"></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="Меню">
+  <div class="sheet-head">
+    <div class="sheet-tabs" role="tablist">
+      <button type="button" data-pane="paneLook" class="active">Оформление</button>
+      <button type="button" data-pane="paneSettings">Настройки</button>
+      <button type="button" data-pane="paneRecords">Записи</button>
+    </div>
+    <button id="sheetClose" class="icon-btn" type="button" aria-label="Закрыть">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body">
+
+    <!-- ===== Оформление (новое) ===== -->
+    <div class="pane active" id="paneLook">
+      <h3>Фон</h3>
+      <div class="seg" id="bgModeSeg">
+        <button type="button" data-mode="color">Однотонный</button>
+        <button type="button" data-mode="image">Изображение</button>
+        <button type="button" data-mode="mirror">Зеркало</button>
+      </div>
+      <div id="mirrorMsg" role="status"></div>
+
+      <div id="imageBox">
+        <h3>Изображение</h3>
+        <div class="thumbs" id="bgThumbs">
+          <button type="button" data-img="forest" style="background-image:url(backgrounds/forest.jpg)"><span>Лес</span></button>
+          <button type="button" data-img="sea" style="background-image:url(backgrounds/sea.jpg)"><span>Море</span></button>
+          <button type="button" data-img="stars" style="background-image:url(backgrounds/stars.jpg)"><span>Звёзды</span></button>
+          <button type="button" data-img="fireplace" style="background-image:url(backgrounds/fireplace.jpg)"><span>Камин</span></button>
+        </div>
+        <label for="customBg">Своё фото с устройства</label>
+        <input id="customBg" type="file" accept="image/*">
+        <div class="note">Фото хранится только на этом устройстве и никуда не отправляется.</div>
+        <button type="button" id="useCustomBg" style="display:none">Показать моё фото</button>
+        <button type="button" id="deleteCustomBg" class="danger" style="display:none">Удалить моё фото с устройства</button>
+      </div>
+
+      <div id="colorBox">
+        <h3>Цвет фона</h3>
+        <div class="swatches" id="bgColors"></div>
+      </div>
+
+      <h3>Текст</h3>
+      <label for="fontSize">Размер: <span id="fontSizeVal">16</span> px</label>
+      <input id="fontSize" class="range" type="range" min="13" max="26" step="1" value="16">
+      <label>Цвет текста</label>
+      <div class="swatches" id="textColors"></div>
+      <label>Выравнивание</label>
+      <div class="seg" id="alignSeg">
+        <button type="button" data-v="left">Слева</button>
+        <button type="button" data-v="center">По центру</button>
+        <button type="button" data-v="right">Справа</button>
+      </div>
+      <label>Расположение разговора</label>
+      <div class="seg" id="posSeg">
+        <button type="button" data-v="top">Выше</button>
+        <button type="button" data-v="center">По центру</button>
+        <button type="button" data-v="bottom">Ниже</button>
+      </div>
+
+      <h3>Вид</h3>
+      <label class="switch">Скрыть подложку сообщений <input type="checkbox" id="hideFrame"></label>
+      <label class="switch">Скрыть надпись «ЗЕРКАЛО» <input type="checkbox" id="hideLogo"></label>
+      <label class="switch">Скрыть служебную надпись над полем сообщения <input type="checkbox" id="hideStatus"></label>
+      <div class="note">Сообщения об ошибках всё равно появятся, чтобы не пропустить сбой.</div>
+
+      <button type="button" id="resetLook" class="wide">↺ Вернуть стандартный вид</button>
+      <div class="note">Сбрасывает только оформление. Разговоры, записи и профили не удаляются.</div>
+    </div>
+
+    <!-- ===== Настройки ЗЕРКАЛА (перенесено без изменений) ===== -->
+    <div class="pane" id="paneSettings">
+      <label for="experienceProfile">📂 ОПЫТ</label>
+      <select id="experienceProfile">
+        <option value="clean">Чистый ИИ</option>
+        <option value="demo">Опыт предпринимателя</option>
+        <option value="freedom">Опыт свободной жизни</option>
+      </select>
+      <label for="individualityFile">🧬 Индивидуальность</label>
+      <input id="individualityFile" type="file" accept=".json" multiple>
+      <div id="individualityStatus"></div>
+      <div id="profileList"></div>
+      <div class="card">
+        <h3>🧬 Мой цифровой опыт</h3>
+        <label>
+          <input type="checkbox" id="collectExperience">
+          Автоматически накапливать опыт
+        </label>
+        <div id="experienceCount">Накоплено наблюдений: 0</div>
+        <button id="showExperience" type="button">Посмотреть мой опыт</button>
+        <button id="exportExperience" type="button">Скачать мой цифровой профиль</button>
+        <div id="experienceList"></div>
+      </div>
+      <label>
+        <input type="checkbox" id="rememberProfiles">
+        Сохранять профили на этом устройстве
+      </label>
+      <button id="newConversation" type="button">➕ Новый разговор</button>
+    </div>
+
+    <!-- ===== Записи и инструменты (перенесено без изменений) ===== -->
+    <div class="pane" id="paneRecords">
+      <div class="row">
+        <button id="voice">🎙️ Сказать</button>
+        <button id="write">⌨️ Написать</button>
+        <button id="patterns">🔍 Найти закономерности</button>
+        <button id="show">📖 Мои записи</button>
+      </div>
+      <textarea id="input" placeholder="Что хочешь сохранить?"></textarea>
+      <div class="actions" id="actions">
+        <button id="save">Сохранить</button>
+        <button id="cancel">Отмена</button>
+      </div>
+      <button class="wide" id="send">📤 Передать записи для анализа</button>
+      <div class="tools">
+        <button id="backup">💾 Скачать резервную копию</button>
+        <button id="restore">📥 Восстановить записи</button>
+      </div>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <div class="status" id="status" aria-live="polite"></div>
+      <div id="result"></div>
+      <div id="entries"></div>
+      <button class="danger" id="clear">Удалить все записи</button>
+    </div>
+
+  </div>
+</div>
 
 <script>
 'use strict';
@@ -855,6 +1012,440 @@ chatHistory.forEach(item=>{
 $('chatstatus').textContent='История разговора сохраняется на этом устройстве.';
 
 </script>
+
+<script>
+/* ===== ЗЕРКАЛО: новий інтерфейс (етап 01). Наявну логіку вище не змінено. ===== */
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const bgEl=$('bg');
+
+/* ---------- налаштування оформлення (окремий ключ, старі ключі не чіпаємо) ---------- */
+const UI_KEY='zerkalo_ui_v1';
+const IMAGES={forest:'backgrounds/forest.jpg',sea:'backgrounds/sea.jpg',stars:'backgrounds/stars.jpg',fireplace:'backgrounds/fireplace.jpg'};
+const BG_COLORS=['#1d2a2a','#101214','#22314a','#3a2b40','#4a3a2a','#cfc9bb'];
+const TEXT_COLORS=['#f2f4f3','#ffffff','#e8dcc4','#bfe3d6','#ffd27a','#1b2423'];
+const DEFAULTS={bgMode:'image',prevMode:'image',bgImage:'forest',bgColor:'#1d2a2a',fontSize:16,textColor:'#f2f4f3',align:'left',pos:'bottom',hideFrame:false,hideLogo:false,hideStatus:false};
+
+let ui=loadUi();
+function loadUi(){
+  try{
+    const s=JSON.parse(localStorage.getItem(UI_KEY)||'null');
+    return Object.assign({},DEFAULTS,s&&typeof s==='object'?s:{});
+  }catch(e){return Object.assign({},DEFAULTS);}
+}
+function saveUi(){
+  try{localStorage.setItem(UI_KEY,JSON.stringify(ui));}catch(e){}
+}
+
+/* ---------- IndexedDB для власного фото ---------- */
+const DB_NAME='zerkalo_ui',STORE='media',PHOTO_KEY='customBg';
+function idb(){
+  return new Promise((res,rej)=>{
+    if(!window.indexedDB){rej(new Error('IndexedDB недоступна'));return;}
+    const r=indexedDB.open(DB_NAME,1);
+    r.onupgradeneeded=()=>r.result.createObjectStore(STORE);
+    r.onsuccess=()=>res(r.result);
+    r.onerror=()=>rej(r.error);
+  });
+}
+async function idbReq(mode,fn){
+  const db=await idb();
+  return new Promise((res,rej)=>{
+    const tx=db.transaction(STORE,mode);
+    const req=fn(tx.objectStore(STORE));
+    tx.oncomplete=()=>{db.close();res(req&&req.result);};
+    tx.onerror=tx.onabort=()=>{db.close();rej(tx.error);};
+  });
+}
+const idbGet=k=>idbReq('readonly',s=>s.get(k));
+const idbPut=(k,v)=>idbReq('readwrite',s=>s.put(v,k));
+const idbDel=k=>idbReq('readwrite',s=>s.delete(k));
+
+let customUrl=null;
+async function getCustomUrl(){
+  if(customUrl)return customUrl;
+  try{
+    const rec=await idbGet(PHOTO_KEY);
+    if(!rec||!rec.buf)return null;
+    customUrl=URL.createObjectURL(new Blob([rec.buf],{type:rec.type||'image/jpeg'}));
+    return customUrl;
+  }catch(e){return null;}
+}
+async function compressImage(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{
+      const i=new Image();
+      i.onload=()=>res(i);
+      i.onerror=()=>rej(new Error('Не удалось открыть изображение'));
+      i.src=url;
+    });
+    const max=1600;
+    const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+    const w=Math.max(1,Math.round(img.naturalWidth*k)),h=Math.max(1,Math.round(img.naturalHeight*k));
+    const c=document.createElement('canvas');
+    c.width=w;c.height=h;
+    c.getContext('2d').drawImage(img,0,0,w,h);
+    const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',0.85));
+    if(!blob)throw new Error('Не удалось обработать изображение');
+    return blob;
+  }finally{URL.revokeObjectURL(url);}
+}
+
+/* ---------- фон ---------- */
+function setLayer(mode){bgEl.className='mode-'+mode;}
+async function showImage(){
+  bgEl.style.background='';
+  if(ui.bgImage==='custom'){
+    const url=await getCustomUrl();
+    if(url){$('bgImage').src=url;setLayer('custom');return;}
+    ui.bgImage='forest';saveUi();
+  }
+  $('bgImage').src=IMAGES[ui.bgImage]||IMAGES.forest;
+  setLayer('image');
+}
+async function applyBg(){
+  if(ui.bgMode!=='mirror')stopMirror();
+  $('mirrorResume').classList.remove('show');
+  if(ui.bgMode==='color'){
+    bgEl.style.background=ui.bgColor;
+    setLayer('color');
+  }else if(ui.bgMode==='mirror'){
+    if(stream){setLayer('mirror');}
+    else{
+      // Камера сама не вмикається (iOS вимагає дії користувача): показуємо попередній фон і кнопку
+      if(ui.prevMode==='color'){bgEl.style.background=ui.bgColor;setLayer('color');}
+      else await showImage();
+      $('mirrorResume').classList.add('show');
+    }
+  }else{
+    await showImage();
+  }
+  syncControls();
+}
+
+/* ---------- режим дзеркала ---------- */
+let stream=null;
+function stopMirror(){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  const v=$('bgVideo');
+  try{v.pause();}catch(e){}
+  v.srcObject=null;
+}
+function mirrorFail(msg){
+  stopMirror();
+  $('mirrorMsg').textContent=msg;
+  if(ui.bgMode==='mirror'){ui.bgMode=ui.prevMode||'image';saveUi();}
+  applyBg();
+  openSheet('paneLook');
+}
+async function startMirror(){
+  $('mirrorMsg').textContent='';
+  if(!window.isSecureContext){mirrorFail('Камера работает только по защищённому адресу (https).');return;}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){mirrorFail('Камера недоступна в этом браузере.');return;}
+  try{
+    stopMirror();
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});
+    const v=$('bgVideo');
+    v.muted=true;
+    v.setAttribute('playsinline','');
+    v.srcObject=stream;
+    await v.play().catch(()=>{});
+    if(ui.bgMode!=='mirror')ui.prevMode=ui.bgMode;
+    ui.bgMode='mirror';saveUi();
+    bgEl.style.background='';
+    setLayer('mirror');
+    $('mirrorResume').classList.remove('show');
+    syncControls();
+  }catch(e){
+    stream=null;
+    const n=e&&e.name;
+    mirrorFail(
+      n==='NotAllowedError'||n==='SecurityError'
+        ?'Доступ к камере не разрешён. Разрешите камеру для этого сайта в настройках браузера и попробуйте снова.'
+        :n==='NotFoundError'||n==='OverconstrainedError'
+          ?'Фронтальная камера не найдена.'
+          :n==='NotReadableError'
+            ?'Камера занята другим приложением.'
+            :'Не удалось включить камеру.'
+    );
+  }
+}
+$('mirrorResume').onclick=startMirror;
+// Свернули приложение или ушли со страницы: камеру выключаем
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&stream){stopMirror();applyBg();}
+});
+window.addEventListener('pagehide',stopMirror);
+
+/* ---------- текст и вид ---------- */
+function applyText(){
+  const r=document.documentElement.style;
+  r.setProperty('--chat-font',ui.fontSize+'px');
+  r.setProperty('--chat-color',ui.textColor);
+  r.setProperty('--chat-align',ui.align);
+  const b=document.body.classList;
+  b.toggle('align-center',ui.align==='center');
+  b.toggle('pos-top',ui.pos==='top');
+  b.toggle('pos-center',ui.pos==='center');
+  b.toggle('no-frame',!!ui.hideFrame);
+  b.toggle('hide-logo',!!ui.hideLogo);
+  b.toggle('hide-status',!!ui.hideStatus);
+  syncControls();
+}
+
+/* ---------- элементы панели «Оформление» ---------- */
+function swatches(box,colors,key,after){
+  box.textContent='';
+  colors.forEach(c=>{
+    const b=document.createElement('button');
+    b.type='button';b.style.background=c;b.dataset.v=c;b.setAttribute('aria-label',c);
+    b.onclick=()=>{ui[key]=c;saveUi();after();};
+    box.appendChild(b);
+  });
+  const pick=document.createElement('input');
+  pick.type='color';pick.setAttribute('aria-label','Свой цвет');
+  pick.oninput=()=>{ui[key]=pick.value;saveUi();after();};
+  box.appendChild(pick);
+}
+swatches($('bgColors'),BG_COLORS,'bgColor',()=>{$('mirrorMsg').textContent='';ui.bgMode='color';ui.prevMode='color';saveUi();applyBg();});
+swatches($('textColors'),TEXT_COLORS,'textColor',applyText);
+
+function mark(box,attr,val){
+  box.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset[attr]===val));
+}
+function syncControls(){
+  mark($('bgModeSeg'),'mode',ui.bgMode);
+  mark($('bgThumbs'),'img',ui.bgMode==='image'?ui.bgImage:'');
+  mark($('bgColors'),'v',ui.bgMode==='color'?ui.bgColor:'');
+  mark($('textColors'),'v',ui.textColor);
+  mark($('alignSeg'),'v',ui.align);
+  mark($('posSeg'),'v',ui.pos);
+  $('fontSize').value=ui.fontSize;
+  $('fontSizeVal').textContent=ui.fontSize;
+  $('hideFrame').checked=!!ui.hideFrame;
+  $('hideLogo').checked=!!ui.hideLogo;
+  $('hideStatus').checked=!!ui.hideStatus;
+  $('imageBox').style.display=ui.bgMode==='image'?'':'none';
+  $('colorBox').style.display=ui.bgMode==='color'?'':'none';
+  const custom=$('bgThumbs').querySelector('[data-img=custom]');
+  if(custom)custom.classList.toggle('on',ui.bgMode==='image'&&ui.bgImage==='custom');
+}
+
+$('bgModeSeg').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const m=b.dataset.mode;
+  $('mirrorMsg').textContent='';
+  if(m==='mirror'){startMirror();return;}
+  ui.bgMode=m;ui.prevMode=m;saveUi();applyBg();
+};
+$('bgThumbs').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  $('mirrorMsg').textContent='';
+  ui.bgMode='image';ui.prevMode='image';ui.bgImage=b.dataset.img;saveUi();applyBg();
+};
+async function addCustomThumb(){
+  const url=await getCustomUrl();
+  let b=$('bgThumbs').querySelector('[data-img=custom]');
+  $('deleteCustomBg').style.display=url?'':'none';
+  if(!url){if(b)b.remove();syncControls();return;}
+  if(!b){
+    b=document.createElement('button');
+    b.type='button';b.dataset.img='custom';
+    b.innerHTML='<span>Моё фото</span>';
+    $('bgThumbs').appendChild(b);
+  }
+  b.style.backgroundImage='url("'+url+'")';
+  syncControls();
+}
+$('customBg').addEventListener('change',async e=>{
+  const file=e.target.files&&e.target.files[0];
+  e.target.value='';
+  if(!file)return;
+  $('mirrorMsg').textContent='';
+  try{
+    const blob=await compressImage(file);
+    await idbPut(PHOTO_KEY,{type:blob.type,buf:await blob.arrayBuffer(),savedAt:Date.now()});
+    if(customUrl){URL.revokeObjectURL(customUrl);customUrl=null;}
+    ui.bgMode='image';ui.prevMode='image';ui.bgImage='custom';saveUi();
+    await addCustomThumb();
+    await applyBg();
+  }catch(err){
+    $('mirrorMsg').textContent='Не удалось сохранить фото: '+(err&&err.message||'ошибка');
+  }
+});
+$('deleteCustomBg').onclick=async()=>{
+  if(!confirm('Удалить своё фото с этого устройства?'))return;
+  try{await idbDel(PHOTO_KEY);}catch(e){}
+  if(customUrl){URL.revokeObjectURL(customUrl);customUrl=null;}
+  if(ui.bgImage==='custom'){ui.bgImage='forest';saveUi();}
+  $('mirrorMsg').textContent='';
+  await addCustomThumb();
+  await applyBg();
+};
+$('fontSize').oninput=e=>{ui.fontSize=+e.target.value;saveUi();applyText();};
+$('alignSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;ui.align=b.dataset.v;saveUi();applyText();};
+$('posSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;ui.pos=b.dataset.v;saveUi();applyText();scrollChat();};
+$('hideFrame').onchange=e=>{ui.hideFrame=e.target.checked;saveUi();applyText();};
+$('hideLogo').onchange=e=>{ui.hideLogo=e.target.checked;saveUi();applyText();};
+$('hideStatus').onchange=e=>{ui.hideStatus=e.target.checked;saveUi();applyText();};
+// Ошибки показываем даже при скрытой служебной надписи
+(function(){
+  const st=$('chatstatus');
+  const check=()=>st.classList.toggle('is-alert',/^Не удалось|ошибк/i.test(st.textContent.trim()));
+  new MutationObserver(check).observe(st,{childList:true,characterData:true,subtree:true});
+  check();
+})();
+$('resetLook').onclick=async()=>{
+  if(!confirm('Вернуть стандартный вид? Разговоры, записи и профили останутся.'))return;
+  stopMirror();
+  try{localStorage.removeItem(UI_KEY);}catch(e){}
+  try{await idbDel(PHOTO_KEY);}catch(e){}
+  if(customUrl){URL.revokeObjectURL(customUrl);customUrl=null;}
+  ui=Object.assign({},DEFAULTS);
+  $('mirrorMsg').textContent='';
+  await addCustomThumb();
+  applyText();
+  await applyBg();
+};
+
+/* ---------- шторка меню ---------- */
+function openSheet(pane){
+  if(pane)showPane(pane);
+  document.body.classList.add('sheet-open');
+  $('menuBtn').setAttribute('aria-expanded','true');
+}
+function closeSheet(){
+  document.body.classList.remove('sheet-open');
+  $('menuBtn').setAttribute('aria-expanded','false');
+}
+function showPane(id){
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('active',p.id===id));
+  document.querySelectorAll('.sheet-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.pane===id));
+}
+document.querySelector('.sheet-tabs').onclick=e=>{const b=e.target.closest('button');if(b)showPane(b.dataset.pane);};
+$('menuBtn').onclick=()=>document.body.classList.contains('sheet-open')?closeSheet():openSheet();
+$('sheetClose').onclick=closeSheet;
+$('sheetBackdrop').onclick=closeSheet;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();});
+// «Новый разговор» закрывает меню, чтобы было видно чистый чат
+$('newConversation').addEventListener('click',()=>setTimeout(()=>{closeSheet();updateComposer();},0));
+
+/* ---------- нижняя панель ---------- */
+const msg=$('chatmessage');
+function updateComposer(){
+  $('composer').classList.toggle('has-text',!!msg.value.trim());
+  msg.style.height='auto';
+  msg.style.height=Math.min(msg.scrollHeight,120)+'px';
+}
+msg.addEventListener('input',updateComposer);
+msg.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){
+    e.preventDefault();
+    $('chatsend').click();
+  }
+});
+// Существующий код очищает поле и блокирует кнопку сам: следим за этим
+new MutationObserver(updateComposer).observe($('chatsend'),{attributes:true,attributeFilter:['disabled']});
+// 🎙 = существующая «Сказать», 📓 = «Написать» (личные записи)
+$('micBtn').onclick=()=>{openSheet('paneRecords');$('voice').click();};
+$('kbdBtn').onclick=()=>{openSheet('paneRecords');$('write').click();};
+
+/* ---------- клавиатура не перекрывает поле ---------- */
+function scrollChat(){const l=$('chatlog');l.scrollTop=l.scrollHeight;}
+new MutationObserver(scrollChat).observe($('chatlog'),{childList:true});
+function fitViewport(){
+  const vv=window.visualViewport;
+  if(!vv)return;
+  document.documentElement.style.setProperty('--app-h',vv.height+'px');
+  const off=Math.max(0,vv.offsetTop);
+  $('app').style.transform=off?'translateY('+off+'px)':'';
+}
+if(window.visualViewport){
+  visualViewport.addEventListener('resize',()=>{fitViewport();scrollChat();});
+  visualViewport.addEventListener('scroll',fitViewport);
+}
+msg.addEventListener('focus',()=>setTimeout(scrollChat,300));
+msg.addEventListener('blur',()=>setTimeout(()=>{window.scrollTo(0,0);fitViewport();},50));
+
+/* ---------- клавиатура внутри меню (iOS не уменьшает окно под клавиатуру) ---------- */
+function fitSheet(){
+  const vv=window.visualViewport, sh=$('sheet');
+  if(!vv){return;}
+  const kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
+  sh.style.bottom=kb>40?kb+'px':'';
+  sh.style.maxHeight=kb>40?(vv.height*0.92)+'px':'';
+}
+if(window.visualViewport){
+  visualViewport.addEventListener('resize',fitSheet);
+  visualViewport.addEventListener('scroll',fitSheet);
+}
+$('sheet').addEventListener('focusin',e=>{
+  const el=e.target;
+  if(!el.matches('textarea,input[type=text],input:not([type])'))return;
+  setTimeout(()=>{fitSheet();el.scrollIntoView({block:'center',behavior:'smooth'});},350);
+});
+$('sheet').addEventListener('focusout',()=>setTimeout(fitSheet,350));
+
+/* ---------- «Сказать»: устойчивое распознавание речи (iPhone Safari) ----------
+   Исходная функция не менялась по смыслу: распознанный текст попадает в поле записи,
+   пользователь проверяет его и нажимает «Сохранить». Добавлены: завершение по паузе,
+   повторное нажатие = «закончить», понятные сообщения об ошибках. */
+let rec=null;
+$('voice').onclick=()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){
+    $('status').textContent='Голосовой ввод не поддерживается этим браузером. Используй «Написать».';
+    return;
+  }
+  if(rec){try{rec.stop();}catch(e){}return;}
+  const r=new SR();
+  rec=r;
+  r.lang='ru-RU';
+  r.interimResults=true;
+  r.continuous=false;
+  r.maxAlternatives=1;
+  let text='',err='',silence=null;
+  const hardStop=setTimeout(()=>{try{r.stop();}catch(e){}},20000);
+  const armSilence=()=>{clearTimeout(silence);silence=setTimeout(()=>{try{r.stop();}catch(e){}},2500);};
+  $('status').textContent='Слушаю… Говори. Нажми «Сказать» ещё раз, чтобы закончить.';
+  r.onresult=e=>{
+    let t='';
+    for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;
+    text=t.trim();
+    if(text)$('status').textContent='Слышу: '+text;
+    armSilence();
+  };
+  r.onerror=e=>{
+    err=e&&e.error||'error';
+  };
+  r.onend=()=>{
+    clearTimeout(silence);clearTimeout(hardStop);
+    rec=null;
+    if(text){
+      editor(true);
+      $('input').value=text;
+      $('status').textContent='Проверь текст и нажми «Сохранить».';
+      return;
+    }
+    $('status').textContent=
+      err==='not-allowed'?'Нет доступа к микрофону. Разреши микрофон для этого сайта и попробуй снова.':
+      err==='service-not-allowed'?'Распознавание речи выключено. На iPhone: Настройки → Основные → Клавиатура → Диктовка.':
+      err==='no-speech'||!err?'Ничего не услышал. Попробуй ещё раз или используй «Написать».':
+      'Не удалось распознать речь.';
+  };
+  try{r.start();}catch(e){rec=null;$('status').textContent='Не удалось распознать речь.';}
+};
+
+/* ---------- старт ---------- */
+applyText();
+addCustomThumb();
+applyBg();
+updateComposer();
+fitViewport();
+scrollChat();
+})();
+</script>
 </body>
 </html>
-
