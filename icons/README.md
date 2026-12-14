@@ -1,0 +1,1 @@
+ZERKALO app icons.
