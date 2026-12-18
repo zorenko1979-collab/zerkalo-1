@@ -1,0 +1,558 @@
+/* ЗЕРКАЛО — голосовой режим (этап 2).
+   Подключается одной строкой перед </body>:  <script src="voice.js"></script>
+   Ничего не меняет в логике чата: распознанная фраза уходит через существующую кнопку отправки,
+   поэтому память, профили, история и формат запросов остаются прежними. Ответ берётся из нового
+   пузыря ЗЕРКАЛА и озвучивается. Настройки хранятся отдельно: zerkalo_voice_v1, zerkalo_voice_device. */
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  if (!$('chatsend') || !$('chatmessage') || !$('chatlog')) return;
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const FREE_OK = !!SR && 'speechSynthesis' in window;
+  const PAID_OK = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  const VOICES = [['nova', 'Нова (женский)'], ['shimmer', 'Шиммер (женский)'], ['coral', 'Корал (женский)'], ['sage', 'Сейдж (спокойный)'], ['alloy', 'Эллой (нейтральный)'], ['echo', 'Эхо (мужской)'], ['onyx', 'Оникс (низкий мужской)'], ['ash', 'Эш (мужской)']];
+
+  /* ---------- настройки ---------- */
+  const KEY = 'zerkalo_voice_v1';
+  // rate — скорость речи (0.8–1.3), pause — тишина перед отправкой фразы (мс), gender — голос бесплатного режима
+  const RATES = [[0.8, 'Медленно'], [0.9, 'Чуть медленнее'], [1, 'Обычно'], [1.15, 'Чуть быстрее'], [1.3, 'Быстро']];
+  const PAUSES = [[1500, 'Короткая (~1,5 с)'], [2000, 'Средняя (~2 с)'], [3000, 'Длинная (~3 с)']];
+  const S = Object.assign({ mode: 'free', lang: 'auto', voice: 'nova', rate: 1, pause: 1500, gender: 'female' }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+  if (!RATES.some(([r]) => r === S.rate)) S.rate = 1;
+  if (S.pause === 2500) S.pause = 2000; else if (S.pause === 3500) S.pause = 3000; // прежние значения
+  if (!PAUSES.some(([p]) => p === S.pause)) S.pause = 1500;
+  if (S.gender !== 'male') S.gender = 'female';
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  const deviceId = (() => {
+    let id = localStorage.getItem('zerkalo_voice_device');
+    if (!/^[a-zA-Z0-9-]{16,64}$/.test(id || '')) {
+      id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
+      try { localStorage.setItem('zerkalo_voice_device', id); } catch (e) {}
+    }
+    return id;
+  })();
+  let accessCode = sessionStorage.getItem('zerkalo_voice_code') || '';
+
+  /* ---------- оформление ---------- */
+  const css = document.createElement('style');
+  css.textContent = `
+#voiceBtn.on{background:rgba(120,220,190,.28)}
+.composer.has-text #voiceBtn{display:none}
+.composer textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:400px){.composer .icon-btn{width:40px}.composer{gap:2px}}
+#voicebar{display:none;align-items:center;gap:12px;max-width:640px;width:100%;margin:0 auto 8px;padding:10px 14px;border-radius:22px;
+  background:var(--glass-strong,rgba(28,34,34,.62));border:1px solid var(--glass-border,rgba(255,255,255,.14));
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#f2f4f3}
+body.voice-on #voicebar{display:flex}
+#voiceOrb{flex:none;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;background:rgba(255,255,255,.14);
+  box-shadow:0 0 0 calc(var(--lvl,0)*14px) rgba(120,220,190,.25);transition:box-shadow .08s,background .2s}
+#voicebar[data-st=listening] #voiceOrb{background:rgba(120,220,190,.55)}
+#voicebar[data-st=hearing] #voiceOrb{background:rgba(120,220,190,.9)}
+#voicebar[data-st=thinking] #voiceOrb{background:rgba(255,255,255,.3);animation:vpulse 1s infinite}
+#voicebar[data-st=speaking] #voiceOrb{background:rgba(170,190,255,.7)}
+#voicebar[data-st=tap] #voiceOrb{background:rgba(255,255,255,.22);outline:2px dashed rgba(255,255,255,.5)}
+@keyframes vpulse{50%{opacity:.45}}
+#voiceText{flex:1;min-width:0;font-size:14px;line-height:1.35}
+#voiceText small{display:block;opacity:.6;font-size:12px}
+#voicebar,#voicebar *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#voiceStop{flex:none;border:0;border-radius:16px;padding:8px 12px;background:rgba(255,255,255,.12);color:inherit;font:inherit;cursor:pointer}
+.voice-card label{display:block;margin:8px 0 4px}
+.voice-card .row{display:flex;gap:8px;flex-wrap:wrap}
+.voice-card .row button{flex:1;min-width:120px}
+.voice-card .row button.active{outline:2px solid rgba(120,220,190,.8)}
+.voice-card .hint{font-size:12px;opacity:.7;margin-top:6px}`;
+  document.head.appendChild(css);
+
+  const btn = document.createElement('button');
+  btn.id = 'voiceBtn'; btn.type = 'button'; btn.className = 'icon-btn';
+  btn.setAttribute('aria-label', 'Голосовой режим');
+  btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>';
+  $('composer').insertBefore(btn, $('micBtn') || $('chatsend'));
+
+  const bar = document.createElement('div');
+  bar.id = 'voicebar';
+  bar.innerHTML = '<button id="voiceOrb" type="button" aria-label="Говорить / перебить"></button><div id="voiceText"></div><button id="voiceStop" type="button">Стоп</button>';
+  $('composer').parentNode.insertBefore(bar, $('composer'));
+
+  const setState = (st, text, sub) => {
+    bar.dataset.st = st;
+    $('voiceText').innerHTML = '';
+    $('voiceText').append(text || '');
+    if (sub) { const s = document.createElement('small'); s.textContent = sub; $('voiceText').append(s); }
+  };
+  const modeLabel = () => (V.mode === 'quality' ? 'Качественный голос' : (V.note ? 'Бесплатный голос (' + V.note.replace(/\.$/, '').toLowerCase() + ')' : 'Бесплатный голос устройства'));
+
+  // Диагностика для проверки на устройствах: открыть страницу с ?vdebug — внизу появится журнал голоса
+  let DBG = (() => { const m = location.search.match(/[?&]vdebug(=0)?/); if (m) { try { m[1] ? localStorage.removeItem('zerkalo_voice_debug') : localStorage.setItem('zerkalo_voice_debug', '1'); } catch (e) {} return !m[1]; } return localStorage.getItem('zerkalo_voice_debug') === '1'; })();
+  const dlog = (...a) => {
+    if (!DBG) return;
+    let el = $('vdebug');
+    if (!el) { el = document.createElement('pre'); el.id = 'vdebug'; el.style.cssText = 'position:fixed;left:4px;right:4px;top:4px;z-index:99999;max-height:38vh;overflow:auto;margin:0;padding:6px;background:rgba(0,0,0,.85);color:#9f9;font:11px/1.3 monospace;white-space:pre-wrap;pointer-events:none'; document.body.appendChild(el); }
+    el.textContent = (new Date().toTimeString().slice(0, 8) + ' ' + a.join(' ') + '\n' + el.textContent).slice(0, 4000);
+  };
+  const STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const NO_FREE_HOME = 'На iPhone в приложении с главного экрана бесплатное распознавание речи не работает (ограничение iOS). Откройте ЗЕРКАЛО в Safari или включите качественный голос.';
+  /* ---------- общий движок ---------- */
+  const V = { on: false, mode: S.mode, busy: false, gen: 0 };
+
+  function langCode() {
+    if (S.lang !== 'auto') return S.lang;
+    const n = (navigator.language || 'ru').slice(0, 2);
+    return ['uk', 'ru', 'en'].includes(n) ? n : 'ru';
+  }
+  const BCP = { uk: 'uk-UA', ru: 'ru-RU', en: 'en-US' };
+  // Язык ответа по большинству букв: английский ответ с парой русских слов всё равно озвучиваем по-английски
+  function textLang(t) {
+    const lat = (t.match(/[a-z]/gi) || []).length, cyr = (t.match(/[а-яёіїєґ]/gi) || []).length;
+    if (lat > cyr) return 'en';
+    return /[іїєґІЇЄҐ]/.test(t) ? 'uk' : cyr ? 'ru' : 'en';
+  }
+  // Android озвучивает при той же скорости заметно медленнее iPhone, поэтому там шаг скорости больше
+  const ANDROID = /Android/i.test(navigator.userAgent);
+  const ttsRate = () => ANDROID ? Math.round((1 + (S.rate - 1) * 1.6) * 100) / 100 : S.rate;
+
+  function chunks(text, max = 380) {
+    const parts = String(text).replace(/\s+/g, ' ').match(/[^.!?…]+[.!?…]*\s*/g) || [text];
+    const out = []; let cur = '';
+    for (const p of parts) {
+      if ((cur + p).length > max && cur) { out.push(cur.trim()); cur = ''; }
+      if (p.length > max) { for (let i = 0; i < p.length; i += max) out.push(p.slice(i, i + max).trim()); continue; }
+      cur += p;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out.filter(Boolean);
+  }
+
+  // Отправка через существующий чат. Возвращает текст ответа или null.
+  async function askMirror(text) {
+    const log = $('chatlog'), before = log.querySelectorAll('.bubble.ai').length;
+    const m = $('chatmessage');
+    m.value = text; m.dispatchEvent(new Event('input'));
+    const h = $('chatsend').onclick;
+    if (typeof h === 'function') await h.call($('chatsend')); else { $('chatsend').click(); await waitFor(() => !$('chatsend').disabled, 60000); }
+    const ai = log.querySelectorAll('.bubble.ai');
+    return ai.length > before ? ai[ai.length - 1].textContent : null;
+  }
+  const waitFor = (fn, ms) => new Promise(r => { const t0 = Date.now(); const i = setInterval(() => { if (fn() || Date.now() - t0 > ms) { clearInterval(i); r(); } }, 100); });
+
+  async function handleUtterance(text, g) {
+    if (!text || g !== V.gen) return listen(g);
+    setState('thinking', 'ЗЕРКАЛО думает…', '«' + text + '»');
+    const reply = await askMirror(text);
+    if (g !== V.gen) return;
+    if (!reply) { setState('listening', 'Не удалось получить ответ', $('chatstatus')?.textContent || ''); return later(() => listen(g), 1500); }
+    await speak(reply, g);
+    if (g === V.gen) listen(g);
+  }
+  const later = (fn, ms) => setTimeout(fn, ms);
+
+  /* ---------- серверные ошибки платного режима ---------- */
+  function paidUnavailable(code, msg) {
+    const why = code === 'limit' ? 'Лимит качественного голоса на сегодня исчерпан.'
+      : code === 'disabled' ? 'Качественный голос выключен.'
+      : code === 'accounting' ? 'Качественный голос недоступен.'
+      : msg || 'Качественный голос недоступен.';
+    if (FREE_OK) {
+      V.mode = 'free'; V.note = why; paidStop();
+      $('chatstatus').textContent = why + ' Сейчас бесплатный.';
+      stopPaidAudio();
+      setState('listening', why, 'Сейчас бесплатный голос');
+      return true;
+    }
+    stop(why + ' Можно продолжить текстом.');
+    return false;
+  }
+  async function voiceFetch(url, opts) {
+    const headers = Object.assign({ 'X-Voice-Device': deviceId }, opts.headers || {});
+    if (accessCode) headers['X-Zerkalo-Access-Code'] = accessCode;
+    let r = await fetch(url, Object.assign({}, opts, { headers, credentials: 'same-origin' }));
+    if (r.status === 401) {
+      const c = prompt('Введи личный код доступа к ЗЕРКАЛУ:');
+      if (c) { accessCode = c; sessionStorage.setItem('zerkalo_voice_code', c); headers['X-Zerkalo-Access-Code'] = c; r = await fetch(url, Object.assign({}, opts, { headers, credentials: 'same-origin' })); }
+    }
+    return r;
+  }
+
+  // Проверка кода доступа без расхода: пустой запрос к озвучке (сервер отвечает 400 «нет текста», если код принят)
+  async function paidAuth() {
+    try {
+      const r = await voiceFetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      dlog('auth', r.status);
+      return r.status !== 401;
+    } catch (e) { return true; } // сеть: дальше сработает обычная обработка ошибок
+  }
+
+  /* ======================= КАЧЕСТВЕННЫЙ РЕЖИМ (OpenAI) ======================= */
+  const P = { stream: null, ctx: null, an: null, buf: null, rec: null, recChunks: [], recStart: 0, timer: null, floor: 0.01,
+              speaking: false, heardAt: 0, quietAt: 0, mime: '', audio: null, queue: [], abort: null };
+
+  async function paidStart() {
+    P.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    P.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    await P.ctx.resume();
+    const src = P.ctx.createMediaStreamSource(P.stream);
+    P.an = P.ctx.createAnalyser(); P.an.fftSize = 1024; src.connect(P.an);
+    P.buf = new Float32Array(P.an.fftSize);
+    P.mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+    P.audio = new Audio(); P.audio.playsInline = true;
+    // разблокировка звука на iPhone: короткая тишина в рамках нажатия
+    P.audio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAACABAAZGF0YQAAAAA=';
+    P.audio.play().catch(() => {});
+    P.timer = setInterval(vadTick, 50);
+  }
+  function paidStop() {
+    clearInterval(P.timer); P.timer = null;
+    stopRecorder(true); stopPaidAudio();
+    P.stream?.getTracks().forEach(t => t.stop()); P.stream = null;
+    P.ctx?.close().catch(() => {}); P.ctx = null;
+  }
+  function level() {
+    P.an.getFloatTimeDomainData(P.buf);
+    let s = 0; for (let i = 0; i < P.buf.length; i++) s += P.buf[i] * P.buf[i];
+    return Math.sqrt(s / P.buf.length);
+  }
+  function startRecorder() {
+    stopRecorder(true);
+    P.recChunks = []; P.recStart = Date.now();
+    P.rec = new MediaRecorder(P.stream, P.mime ? { mimeType: P.mime } : undefined);
+    P.rec.ondataavailable = e => { if (e.data && e.data.size) P.recChunks.push(e.data); };
+    P.rec.start(250);
+  }
+  function stopRecorder(discard) {
+    const r = P.rec; P.rec = null;
+    if (!r || r.state === 'inactive') return Promise.resolve(null);
+    return new Promise(res => {
+      r.onstop = () => res(discard ? null : new Blob(P.recChunks, { type: r.mimeType || P.mime || 'audio/webm' }));
+      try { r.stop(); } catch (e) { res(null); }
+    });
+  }
+
+  // Определение речи по громкости с адаптивным порогом шума
+  function vadTick() {
+    if (!V.on || V.mode !== 'quality' || !P.an) return;
+    const lvl = level(), now = Date.now();
+    const st = bar.dataset.st;
+    bar.style.setProperty('--lvl', Math.min(1, lvl * 12).toFixed(2));
+    const base = Math.max(0.012, P.floor * 2.8);
+    if (st === 'speaking') {
+      // перебивание: заметно громче эха и держится 300 мс. Запись начинаем с первого звука,
+      // чтобы слова, которыми перебили, тоже попали в распознавание и не пришлось повторять.
+      const thr = Math.max(base * 2.5, 0.045);
+      if (lvl > thr) {
+        if (!P.heardAt) { P.heardAt = now; startRecorder(); }
+        if (now - P.heardAt > 300) { P.heardAt = 0; bargeIn(); }
+      } else if (P.heardAt) { P.heardAt = 0; stopRecorder(true); }
+      return;
+    }
+    if (st !== 'listening' && st !== 'hearing') return;
+    if (lvl < base) P.floor = P.floor * 0.95 + lvl * 0.05;
+    if (lvl > base) {
+      if (!P.speaking) { P.heardAt = P.heardAt || now; if (now - P.heardAt > 150) { P.speaking = true; setState('hearing', 'Слышу…', modeLabel()); } }
+      P.quietAt = 0;
+    } else {
+      P.heardAt = 0;
+      if (P.speaking) {
+        P.quietAt = P.quietAt || now;
+        if (now - P.quietAt > S.pause) { P.speaking = false; P.quietAt = 0; finishPhrase(); }
+      } else if (now - P.recStart > 8000) startRecorder(); // долгая тишина: не копим пустую запись
+    }
+    if (P.speaking && now - P.recStart > 30000) { P.speaking = false; finishPhrase(); }
+  }
+
+  async function finishPhrase() {
+    const g = V.gen;
+    const dur = (Date.now() - P.recStart) / 1000;
+    const blob = await stopRecorder(false);
+    if (!blob || g !== V.gen) return;
+    setState('thinking', 'Распознаю…', modeLabel());
+    try {
+      const r = await voiceFetch('/api/stt', { method: 'POST', headers: { 'Content-Type': blob.type, 'X-Voice-Duration': dur.toFixed(1), 'X-Voice-Lang': S.lang }, body: blob });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) { if (paidUnavailable(data.code, data.error)) listen(g); return; }
+      handleUtterance(String(data.text || '').trim(), g);
+    } catch (e) {
+      setState('listening', 'Нет связи с сервером', 'Попробуйте ещё раз');
+      later(() => listen(g), 1500);
+    }
+  }
+
+  async function paidSpeak(text, g) {
+    const parts = chunks(text);
+    P.abort = new AbortController();
+    const fetchPart = t => voiceFetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t, voice: S.voice }), signal: P.abort.signal })
+      .then(async r => { if (!r.ok) { const d = await r.json().catch(() => ({})); throw Object.assign(new Error('tts'), { code: d.code, msg: d.error }); } return URL.createObjectURL(await r.blob()); });
+    setState('speaking', 'ЗЕРКАЛО говорит', 'Начните говорить или нажмите круг, чтобы перебить');
+    let next = fetchPart(parts[0]);
+    for (let i = 0; i < parts.length; i++) {
+      let url;
+      try { url = await next; } catch (e) {
+        if (e.name === 'AbortError' || g !== V.gen) return;
+        if (e.code && paidUnavailable(e.code, e.msg)) return freeSpeak(parts.slice(i).join(' '), g);
+        return;
+      }
+      if (i + 1 < parts.length) next = fetchPart(parts[i + 1]); // готовим следующий кусок, пока звучит текущий
+      if (g !== V.gen || bar.dataset.st !== 'speaking') { URL.revokeObjectURL(url); return; }
+      await new Promise(res => {
+        P.audio.onended = P.audio.onerror = P.audio.onpause = () => res();
+        P.audio.src = url;
+        // скорость меняется на устройстве, без доплаты; высота голоса сохраняется
+        P.audio.defaultPlaybackRate = P.audio.playbackRate = S.rate;
+        P.audio.preservesPitch = P.audio.webkitPreservesPitch = true;
+        P.audio.play().catch(() => res());
+      });
+      URL.revokeObjectURL(url);
+      if (g !== V.gen || bar.dataset.st !== 'speaking') return;
+    }
+  }
+  function stopPaidAudio() {
+    try { P.abort?.abort(); } catch (e) {}
+    if (P.audio) { P.audio.onpause = null; P.audio.pause(); }
+  }
+
+  /* ======================= БЕСПЛАТНЫЙ РЕЖИМ (устройство) ======================= */
+  const F = { rec: null, wait: null };
+  // acc — уже услышанная часть фразы. Если выбрана пауза длиннее короткой, после конца фразы
+  // слушаем ещё (S.pause − 900) мс: продолжение склеивается, тишина — фраза уходит.
+  function freeListen(g, acc = '') {
+    if (IOS && bar.dataset.st !== 'tap-go') { setState('tap', 'Нажмите круг и говорите', modeLabel()); return; }
+    const r = new SR(); F.rec = r;
+    r.lang = BCP[langCode()]; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    let text = '', err = '';
+    const join = () => (acc + ' ' + text).trim();
+    clearTimeout(F.wait);
+    // Ждём продолжения фразы с момента, когда микрофон реально включился (на Android перезапуск
+    // распознавания занимает до секунды), и перестаём ждать, как только снова слышен голос.
+    let heard = false;
+    const armWait = () => { if (acc && !heard && !text) { clearTimeout(F.wait); F.wait = later(() => { if (!text && !heard) try { r.abort(); } catch (e) {} }, S.pause - 500); } };
+    r.onaudiostart = () => { dlog('mic on'); armWait(); };
+    r.onspeechstart = () => { heard = true; clearTimeout(F.wait); dlog('speech'); };
+    if (acc) F.wait = later(() => { if (!text && !heard) try { r.abort(); } catch (e) {} }, S.pause + 1000); // запасной таймер
+    r.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; text = t.trim(); if (text) { clearTimeout(F.wait); setState('hearing', 'Слышу: ' + join(), modeLabel()); } };
+    r.onerror = e => { err = e.error || 'error'; dlog('rec error', err); };
+    r.onstart = () => { dlog('rec start', STANDALONE ? '(с главного экрана)' : ''); };
+    r.onend = () => {
+      F.rec = null; clearTimeout(F.wait); dlog('rec end', text ? 'текст' : 'тишина', 'pause=' + S.pause, acc ? '(продолжение)' : '');
+      if (g !== V.gen) return;
+      if (text) return S.pause > 900 && !IOS ? freeListen(g, join()) : handleUtterance(join(), g);
+      if (acc) return handleUtterance(acc, g);
+      if (err === 'not-allowed' || err === 'service-not-allowed') return stop(IOS ? 'Нет доступа к распознаванию. Включите Диктовку: Настройки → Основные → Клавиатура.' : 'Нет доступа к микрофону.');
+      // Распознавание сразу обрывается без звука: так бывает в приложении с главного экрана iPhone.
+      F.fails = Date.now() - (F.t0 || 0) < 1200 ? (F.fails || 0) + 1 : 0;
+      if (F.fails >= 3) { F.fails = 0; return stop(IOS && STANDALONE
+        ? NO_FREE_HOME
+        : 'Распознавание речи на этом устройстве недоступно. Можно продолжить текстом.'); }
+      later(() => listen(g), 300); // тишина: слушаем дальше
+    };
+    setState('listening', 'Слушаю…', modeLabel());
+    F.t0 = Date.now();
+    try { r.start(); } catch (e) { later(() => listen(g), 500); }
+  }
+  // Голоса устройства не помечены полом, поэтому узнаём его по имени (Google, Apple, Microsoft, Samsung).
+  const MALE = /\b(male|man|мужск|чоловіч)|david|mark|guy|george|james|daniel|alex\b|aaron|arthur|rishi|thomas|jorge|diego|juan|maxim|dmitr|pavel|yuri|ostap|pyotr|ivan|oleg|#male/i;
+  const FEMALE = /\b(female|woman|женск|жіноч)|zira|hazel|susan|samantha|karen|moira|tessa|victoria|allison|ava|serena|aria|jenny|emma|irina|milena|katya|svetlana|daria|lesya|polina|natasha|#female/i;
+  // Голоса-«эффекты» iOS/macOS (робот, пузыри и т. п.) не подходят для разговора
+  const NOVELTY = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|albert|fred|junior|kathy|ralph)\b/i;
+  const SILENT = new Set(); // голоса, которые на этом устройстве не зазвучали
+  function pickVoice(all, lang) {
+    const list = all.filter(v => v.lang && v.lang.toLowerCase().startsWith(lang) && !NOVELTY.test(v.name) && !SILENT.has(v.voiceURI));
+    if (!list.length) return null;
+    const want = S.gender === 'male' ? MALE : FEMALE, other = S.gender === 'male' ? FEMALE : MALE;
+    return list.find(v => want.test(v.name + ' ' + v.voiceURI) && !other.test(v.name))
+      || list.find(v => want.test(v.name + ' ' + v.voiceURI))
+      || (S.gender === 'male' ? list.find(v => !FEMALE.test(v.name + ' ' + v.voiceURI)) : null)
+      || list[0];
+  }
+  // iPhone: озвучка работает, только если первый раз её запустили нажатием пользователя.
+  // Поэтому при включении голосового режима (нажатие кнопки) проговариваем пустую фразу без звука.
+  let speechUnlocked = false;
+  function unlockSpeech() {
+    if (speechUnlocked || !('speechSynthesis' in window)) return;
+    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); speechUnlocked = true; dlog('озвучка разблокирована'); } catch (e) {}
+  }
+  async function freeSpeak(text, g) {
+    // iPhone отдаёт динамик не сразу после распознавания речи: ждём, пока микрофон освободится
+    if (F.rec) { const r = F.rec; F.rec = null; r.onend = r.onerror = r.onresult = null; try { r.abort(); } catch (e) {} }
+    if (IOS) await new Promise(r => later(r, 350));
+    if (g !== V.gen) return;
+    return new Promise(res => {
+      const synth = window.speechSynthesis;
+      if (synth.speaking || synth.pending) synth.cancel();
+      const lang = S.lang === 'auto' ? textLang(text) : S.lang;
+      const all = synth.getVoices(), voice = pickVoice(all, lang);
+      dlog('speak lang=' + lang, 'gender=' + S.gender, 'rate=' + ttsRate(), 'voices=' + all.length, 'for lang: ' + all.filter(v => v.lang && v.lang.toLowerCase().startsWith(lang)).map(v => v.name + (v.localService ? '' : '(net)')).join(', '), '→ ' + (voice ? voice.name : 'системный'), 'paused=' + synth.paused);
+      const parts = chunks(text, 220); let i = 0;
+      setState('speaking', 'ЗЕРКАЛО говорит', 'Нажмите круг, чтобы перебить');
+      const nextPart = () => {
+        if (g !== V.gen || bar.dataset.st !== 'speaking' || i >= parts.length) return res();
+        say(parts[i++], voice);
+      };
+      // Некоторые голоса в списке ещё не скачаны на устройство (так бывает на iPhone) и молчат.
+      // Если речь не началась за 2 с, повторяем фразу системным голосом и больше этот голос не выбираем.
+      const say = (part, v) => {
+        const u = new SpeechSynthesisUtterance(part);
+        u.lang = BCP[lang]; if (v) u.voice = v;
+        u.rate = ttsRate();
+        // на устройстве нет мужского голоса для этого языка: делаем голос ниже по тону
+        if (S.gender === 'male' && !(v && MALE.test(v.name + ' ' + v.voiceURI))) u.pitch = 0.7;
+        let started = false;
+        const wd = v ? later(() => {
+          if (started || g !== V.gen || bar.dataset.st !== 'speaking') return;
+          dlog('нет звука 2 с:', v.name, '→ системный'); SILENT.add(v.voiceURI); u.onend = u.onerror = null; synth.cancel();
+          say(part, null);
+        }, 2000) : null;
+        u.onstart = () => { started = true; clearTimeout(wd); dlog('onstart', v ? v.name : 'системный'); };
+        u.onend = () => { clearTimeout(wd); dlog('onend', started ? '' : '(без onstart)'); nextPart(); };
+        u.onerror = e => { clearTimeout(wd); dlog('onerror', e && e.error); if (!started && v && g === V.gen && bar.dataset.st === 'speaking') { SILENT.add(v.voiceURI); return say(part, null); } res(); };
+        synth.speak(u);
+      };
+      nextPart();
+    });
+  }
+
+  /* ---------- управление ---------- */
+  // Пока на экране вопрос «Подтвердить / Отменить» об изменении памяти, чат не принимает сообщения:
+  // ждём ответа пользователя и только потом снова слушаем.
+  const memoryPending = () => { const r = $('memoryReview'); return !!(r && !r.hidden); };
+  function listen(g) {
+    if (!V.on || g !== V.gen) return;
+    if (memoryPending()) {
+      stopRecorder(true);
+      setState('thinking', 'Подтвердите или отмените изменение памяти на экране', 'Потом разговор продолжится');
+      return later(() => listen(g), 500);
+    }
+    if (V.mode === 'quality') { P.speaking = false; P.heardAt = 0; startRecorder(); setState('listening', 'Слушаю… Говорите', modeLabel()); }
+    else freeListen(g);
+  }
+  function speak(text, g) { return V.mode === 'quality' ? paidSpeak(text, g) : freeSpeak(text, g); }
+
+  // Перебили голосом: замолкаем и продолжаем уже начатую запись фразы пользователя
+  function bargeIn() {
+    ++V.gen;
+    stopPaidAudio();
+    try { window.speechSynthesis?.cancel(); } catch (e) {}
+    dlog('перебивание голосом');
+    P.speaking = true; P.quietAt = 0;
+    setState('hearing', 'Слышу…', modeLabel());
+  }
+  function interrupt() {
+    const g = ++V.gen;
+    stopPaidAudio();
+    try { window.speechSynthesis?.cancel(); } catch (e) {}
+    if (V.mode === 'free' && IOS) { bar.dataset.st = 'tap-go'; return freeListen(g); }
+    listen(g);
+  }
+
+  async function start() {
+    if (V.on) return;
+    unlockSpeech(); // синхронно, пока действует нажатие
+    V.mode = S.mode === 'quality' && PAID_OK ? 'quality' : 'free';
+    if (V.mode === 'free' && IOS && STANDALONE) { $('chatstatus').textContent = NO_FREE_HOME; return; }
+    if (V.mode === 'free' && !FREE_OK) {
+      $('chatstatus').textContent = 'Голосовой режим не поддерживается этим устройством. Можно общаться текстом.';
+      return;
+    }
+    V.on = true; V.gen++; V.note = '';
+    dlog('start mode=' + V.mode, 'pause=' + S.pause, 'rate=' + S.rate, 'IOS=' + IOS, 'FREE_OK=' + FREE_OK, 'PAID_OK=' + PAID_OK);
+    document.body.classList.add('voice-on'); btn.classList.add('on');
+    setState('thinking', 'Включаю микрофон…', modeLabel());
+    try {
+      // код доступа спрашиваем сразу, а не посреди первой фразы
+      if (V.mode === 'quality' && !(await paidAuth()) && !paidUnavailable('auth', 'Без кода доступа качественный голос не работает.')) return;
+      if (V.mode === 'quality') await paidStart();
+      else if (IOS) { bar.dataset.st = 'tap-go'; }
+      listen(V.gen);
+    } catch (e) {
+      stop(e && e.name === 'NotAllowedError' ? 'Нет доступа к микрофону. Разрешите микрофон для этого сайта.' : 'Не удалось включить микрофон.');
+    }
+  }
+  function stop(reason) {
+    dlog('stop', reason || '');
+    V.on = false; V.gen++;
+    paidStop();
+    clearTimeout(F.wait);
+    // iPhone дольше держит микрофон после abort(): сначала stop(), потом abort(), обработчики снимаем
+    if (F.rec) { const r = F.rec; F.rec = null; r.onend = r.onerror = r.onresult = null; try { r.stop(); } catch (e) {} try { r.abort(); } catch (e) {} }
+    try { window.speechSynthesis?.cancel(); } catch (e) {}
+    document.body.classList.remove('voice-on'); btn.classList.remove('on');
+    if (reason) $('chatstatus').textContent = reason;
+  }
+
+  btn.onclick = () => (V.on ? stop() : start());
+  $('voiceStop').onclick = () => stop();
+  $('voiceOrb').onclick = () => {
+    unlockSpeech();
+    const st = bar.dataset.st;
+    if (st === 'speaking') return interrupt();
+    if (st === 'tap') { bar.dataset.st = 'tap-go'; return freeListen(V.gen); }
+    if (st === 'hearing' && V.mode === 'quality') { P.speaking = false; return finishPhrase(); } // «я закончил»
+  };
+  // микрофон не остаётся включённым в фоне
+  document.addEventListener('visibilitychange', () => { if (document.hidden && V.on) stop('Голосовой режим выключен: приложение свернули.'); });
+  window.addEventListener('pagehide', () => V.on && stop());
+
+  /* ---------- карточка настроек ---------- */
+  const pane = $('paneSettings');
+  if (pane) {
+    const card = document.createElement('div');
+    card.className = 'card voice-card';
+    card.innerHTML = `<h3>🎙 Голосовой режим</h3>
+      <div class="row"><button type="button" data-vmode="quality">Качественный</button><button type="button" data-vmode="free">Бесплатный</button></div>
+      <div class="hint" id="vModeHint"></div>
+      <label for="vLang">Язык речи</label>
+      <select id="vLang"><option value="auto">Автоматически</option><option value="uk">Українська</option><option value="ru">Русский</option><option value="en">English</option></select>
+      <label for="vVoice">Голос (качественный режим)</label>
+      <select id="vVoice">${VOICES.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>
+      <label>Голос (бесплатный режим)</label>
+      <div class="row"><button type="button" data-vgender="female">Женский</button><button type="button" data-vgender="male">Мужской</button></div>
+      <div class="hint" id="vGenderHint"></div>
+      <label for="vRate">Скорость речи</label>
+      <select id="vRate">${RATES.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>
+      <label for="vPause">Пауза перед отправкой</label>
+      <select id="vPause">${PAUSES.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>
+      <div class="hint">Сколько молчать, чтобы фраза ушла. Длиннее — можно подумать посреди фразы.${IOS ? ' На iPhone в бесплатном режиме пауза короткая: так работает распознавание Safari.' : ''}</div>`;
+    pane.insertBefore(card, pane.firstChild);
+    const hint = () => {
+      card.querySelectorAll('[data-vmode]').forEach(b => b.classList.toggle('active', b.dataset.vmode === S.mode));
+      card.querySelector('[data-vmode=quality]').disabled = !PAID_OK;
+      card.querySelector('[data-vmode=free]').disabled = !FREE_OK;
+      $('vModeHint').textContent = S.mode === 'quality'
+        ? 'Живой голос и разговор без кнопок. Использует платный сервис, действует дневной лимит.'
+        : IOS && STANDALONE ? 'В приложении с главного экрана iPhone бесплатное распознавание речи не работает (ограничение iOS): используйте качественный голос или откройте ЗЕРКАЛО в Safari.'
+        : FREE_OK ? (IOS ? 'Бесплатно, средствами устройства. На iPhone: нажмите круг и говорите.' : 'Бесплатно, средствами устройства. Качество голоса зависит от телефона.')
+        : 'Бесплатный режим не поддерживается этим устройством.';
+      $('vLang').value = S.lang; $('vVoice').value = S.voice; $('vRate').value = S.rate; $('vPause').value = S.pause;
+      card.querySelectorAll('[data-vgender]').forEach(b => b.classList.toggle('active', b.dataset.vgender === S.gender));
+      // мужского голоса для языка на устройстве может не быть: подсказываем, где его добавить
+      const all = 'speechSynthesis' in window ? speechSynthesis.getVoices() : [];
+      const NAMES = { uk: 'украинского', ru: 'русского', en: 'английского' };
+      const miss = S.gender !== 'male' ? [] : (S.lang === 'auto' ? ['uk', 'ru', 'en'] : [S.lang]).filter(l => {
+        const list = all.filter(v => v.lang && v.lang.toLowerCase().startsWith(l) && !NOVELTY.test(v.name));
+        return list.length && !list.some(v => MALE.test(v.name + ' ' + v.voiceURI));
+      });
+      $('vGenderHint').textContent = miss.length
+        ? 'На этом устройстве нет мужского голоса для ' + miss.map(l => NAMES[l]).join(', ') + ' языка, голос будет ниже по тону. Добавить: '
+          + (IOS ? 'Настройки → Универсальный доступ → Устный контент → Голоса.' : 'настройки синтеза речи устройства (Google).')
+        : '';
+      // Языки, для которых на устройстве вообще нет голоса: бесплатный режим ответит на них только текстом
+      const NAMES2 = { uk: 'украинского', ru: 'русского', en: 'английского' };
+      const none = all.length ? (S.lang === 'auto' ? ['uk', 'ru', 'en'] : [S.lang]).filter(l => !all.some(v => v.lang && v.lang.toLowerCase().startsWith(l))) : [];
+      if (none.length && S.mode === 'free') $('vGenderHint').textContent += (miss.length ? ' ' : '') + 'Нет голоса для ' + none.map(l => NAMES2[l]).join(', ')
+        + ' языка: в бесплатном режиме ответы на нём будут только текстом. Добавить: '
+        + (IOS ? 'Настройки → Универсальный доступ → Устный контент → Голоса.' : /Windows/.test(navigator.userAgent) ? 'Параметры Windows → Время и язык → Речь → Добавить голоса.' : 'настройки синтеза речи устройства (Google).');
+    };
+    if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', () => hint());
+    card.addEventListener('click', e => {
+      const gb = e.target.closest('[data-vgender]');
+      if (gb) { S.gender = gb.dataset.vgender; save(); hint(); return; }
+      const b = e.target.closest('[data-vmode]'); if (!b || b.disabled) return; S.mode = b.dataset.vmode; save(); hint(); if (V.on) { stop(); start(); }
+    });
+    $('vRate').onchange = e => { S.rate = +e.target.value; save(); if (P.audio) P.audio.playbackRate = S.rate; };
+    $('vPause').onchange = e => { S.pause = +e.target.value; save(); };
+    $('vLang').onchange = e => { S.lang = e.target.value; save(); };
+    $('vVoice').onchange = e => { S.voice = e.target.value; save(); };
+    hint();
+  }
+  if (!PAID_OK && !FREE_OK) btn.style.display = 'none';
+})();
