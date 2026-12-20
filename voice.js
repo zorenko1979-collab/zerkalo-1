@@ -33,7 +33,7 @@
     }
     return id;
   })();
-  let accessCode = sessionStorage.getItem('zerkalo_voice_code') || '';
+  try { sessionStorage.removeItem('zerkalo_voice_code'); } catch (e) {} // прежние версии хранили код, теперь вход общий с чатом
 
   /* ---------- оформление ---------- */
   const css = document.createElement('style');
@@ -82,7 +82,7 @@ body.voice-on #voicebar{display:flex}
     $('voiceText').append(text || '');
     if (sub) { const s = document.createElement('small'); s.textContent = sub; $('voiceText').append(s); }
   };
-  const modeLabel = () => (V.mode === 'quality' ? 'Качественный голос' : (V.note ? 'Бесплатный голос (' + V.note.replace(/\.$/, '').toLowerCase() + ')' : 'Бесплатный голос устройства'));
+  const modeLabel = () => (V.mode === 'quality' ? 'Качественный голос' : (V.note ? 'Бесплатный голос (' + V.note.replace(/\.$/, '').toLowerCase() + ')' : 'Бесплатный голос') + ' · язык: ' + LANG_BY[langCode()]);
 
   // Диагностика для проверки на устройствах: открыть страницу с ?vdebug — внизу появится журнал голоса
   let DBG = (() => { const m = location.search.match(/[?&]vdebug(=0)?/); if (m) { try { m[1] ? localStorage.removeItem('zerkalo_voice_debug') : localStorage.setItem('zerkalo_voice_debug', '1'); } catch (e) {} return !m[1]; } return localStorage.getItem('zerkalo_voice_debug') === '1'; })();
@@ -107,7 +107,9 @@ body.voice-on #voicebar{display:flex}
   function textLang(t) {
     const lat = (t.match(/[a-z]/gi) || []).length, cyr = (t.match(/[а-яёіїєґ]/gi) || []).length;
     if (lat > cyr) return 'en';
-    return /[іїєґІЇЄҐ]/.test(t) ? 'uk' : cyr ? 'ru' : 'en';
+    if (!cyr) return 'en';
+    const uk = (t.match(/[іїєґ]/gi) || []).length, ru = (t.match(/[ыэъё]/gi) || []).length;
+    return uk > ru ? 'uk' : ru > uk ? 'ru' : S.lang === 'uk' ? 'uk' : 'ru'; // букв-признаков нет: верим настройке
   }
   // Android озвучивает при той же скорости заметно медленнее iPhone, поэтому там шаг скорости больше
   const ANDROID = /Android/i.test(navigator.userAgent);
@@ -139,10 +141,11 @@ body.voice-on #voicebar{display:flex}
 
   async function handleUtterance(text, g) {
     if (!text || g !== V.gen) return listen(g);
+    dropHeld();
     setState('thinking', 'ЗЕРКАЛО думает…', '«' + text + '»');
     const reply = await askMirror(text);
     if (g !== V.gen) return;
-    if (!reply) { setState('listening', 'Не удалось получить ответ', $('chatstatus')?.textContent || ''); return later(() => listen(g), 1500); }
+    if (!reply) { dlog('нет ответа чата'); setState('listening', 'Не удалось получить ответ', $('chatstatus')?.textContent || ''); return later(() => listen(g), 1500); }
     await speak(reply, g);
     if (g === V.gen) listen(g);
   }
@@ -164,21 +167,46 @@ body.voice-on #voicebar{display:flex}
     stop(why + ' Можно продолжить текстом.');
     return false;
   }
+  // Адреса внутри /api/chat: туда браузер присылает cookie входа чата, поэтому второй код не нужен.
+  const API = { stt: '/api/chat/stt', tts: '/api/chat/tts' };
+  let asking = null; // один запрос кода на всех: куски ответа озвучиваются параллельно
   async function voiceFetch(url, opts) {
-    const headers = Object.assign({ 'X-Voice-Device': deviceId }, opts.headers || {});
-    if (accessCode) headers['X-Zerkalo-Access-Code'] = accessCode;
-    let r = await fetch(url, Object.assign({}, opts, { headers, credentials: 'same-origin' }));
-    if (r.status === 401) {
-      const c = prompt('Введи личный код доступа к ЗЕРКАЛУ:');
-      if (c) { accessCode = c; sessionStorage.setItem('zerkalo_voice_code', c); headers['X-Zerkalo-Access-Code'] = c; r = await fetch(url, Object.assign({}, opts, { headers, credentials: 'same-origin' })); }
+    const call = code => fetch(url, Object.assign({}, opts, { credentials: 'same-origin',
+      headers: Object.assign({ 'X-Voice-Device': deviceId }, opts.headers || {}, code ? { 'X-Zerkalo-Access-Code': code } : {}) }));
+    let r = await call('');
+    for (let i = 0; r.status === 401 && i < 2; i++) {
+      const why = (await r.clone().json().catch(() => ({}))).reason;
+      dlog('401', url, why || '');
+      asking = asking || Promise.resolve().then(() => prompt(i ? 'Код не подошёл. Введи личный код доступа к ЗЕРКАЛУ ещё раз:' : 'Введи личный код доступа к ЗЕРКАЛУ:')).finally(() => later(() => { asking = null; }, 0));
+      const c = ((await asking) || '').trim();
+      if (!c) break;
+      r = await call(c);
     }
+    const used = r.headers.get('X-Voice-Usage'); if (used) dlog('учёт:', used);
     return r;
+  }
+  // Запрос с одним повтором при разовом сбое (обрыв сети, 5xx). Отказы по делу (лимит, выключатель,
+  // код, учёт) не повторяем. Ошибка: { code, msg }, code пустой = временный сбой.
+  const FINAL = ['limit', 'disabled', 'accounting', 'auth', 'device', 'origin'];
+  async function paidRequest(url, opts) {
+    for (let i = 0; ; i++) {
+      let d = {}, status = 0;
+      try {
+        const r = await voiceFetch(url, opts);
+        if (r.ok) return r;
+        status = r.status; d = await r.json().catch(() => ({}));
+      } catch (e) { if (e.name === 'AbortError') throw e; d = { reason: e.message }; }
+      dlog('сбой', url, status, d.code || '', d.reason || '');
+      const final = FINAL.includes(d.code);
+      if (final || i || (status >= 400 && status < 500)) throw Object.assign(new Error('voice'), { code: final ? d.code : '', msg: d.error });
+      await new Promise(r => later(r, 500));
+    }
   }
 
   // Проверка кода доступа без расхода: пустой запрос к озвучке (сервер отвечает 400 «нет текста», если код принят)
   async function paidAuth() {
     try {
-      const r = await voiceFetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const r = await voiceFetch(API.tts, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       dlog('auth', r.status);
       return r.status !== 401;
     } catch (e) { return true; } // сеть: дальше сработает обычная обработка ошибок
@@ -186,8 +214,17 @@ body.voice-on #voicebar{display:flex}
 
   /* ======================= КАЧЕСТВЕННЫЙ РЕЖИМ (OpenAI) ======================= */
   const P = { stream: null, ctx: null, an: null, buf: null, rec: null, recChunks: [], recStart: 0, timer: null, floor: 0.01,
-              speaking: false, heardAt: 0, quietAt: 0, mime: '', audio: null, queue: [], abort: null };
+              speaking: false, heardAt: 0, softAt: 0, loud: 0, peak: 0, tickAt: 0, quietAt: 0, mime: '', audio: null, end: null, say: null, held: null, echo: 0, playAt: 0, fails: 0 };
 
+  // iPhone разрешает звук, только если его впервые запустили сразу после нажатия. Поэтому короткую тишину
+  // включаем прямо в обработчике нажатия, до проверки кода и разрешения микрофона, и дальше играем в этом же элементе.
+  const SILENCE = 'data:audio/wav;base64,' + btoa('RIFF\x44\x03\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x20\x03\0\0' + '\x80'.repeat(800));
+  function unlockAudio() {
+    if (P.end) return; // сейчас звучит ответ
+    if (!P.audio) { P.audio = new Audio(); P.audio.playsInline = true; }
+    P.audio.src = SILENCE;
+    P.audio.play().catch(e => { if (e.name !== 'AbortError') dlog('разблокировка звука:', e.name); });
+  }
   async function paidStart() {
     P.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     P.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -196,15 +233,12 @@ body.voice-on #voicebar{display:flex}
     P.an = P.ctx.createAnalyser(); P.an.fftSize = 1024; src.connect(P.an);
     P.buf = new Float32Array(P.an.fftSize);
     P.mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
-    P.audio = new Audio(); P.audio.playsInline = true;
-    // разблокировка звука на iPhone: короткая тишина в рамках нажатия
-    P.audio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAACABAAZGF0YQAAAAA=';
-    P.audio.play().catch(() => {});
+    unlockAudio();
     P.timer = setInterval(vadTick, 50);
   }
   function paidStop() {
     clearInterval(P.timer); P.timer = null;
-    stopRecorder(true); stopPaidAudio();
+    stopRecorder(true); stopPaidAudio(); dropHeld();
     P.stream?.getTracks().forEach(t => t.stop()); P.stream = null;
     P.ctx?.close().catch(() => {}); P.ctx = null;
   }
@@ -233,17 +267,32 @@ body.voice-on #voicebar{display:flex}
   function vadTick() {
     if (!V.on || V.mode !== 'quality' || !P.an) return;
     const lvl = level(), now = Date.now();
+    const dt = Math.min(120, now - (P.tickAt || now)); P.tickAt = now;
     const st = bar.dataset.st;
     bar.style.setProperty('--lvl', Math.min(1, lvl * 12).toFixed(2));
     const base = Math.max(0.012, P.floor * 2.8);
     if (st === 'speaking') {
-      // перебивание: заметно громче эха и держится 300 мс. Запись начинаем с первого звука,
-      // чтобы слова, которыми перебили, тоже попали в распознавание и не пришлось повторять.
-      const thr = Math.max(base * 2.5, 0.045);
-      if (lvl > thr) {
-        if (!P.heardAt) { P.heardAt = now; startRecorder(); }
-        if (now - P.heardAt > 300) { P.heardAt = 0; bargeIn(); }
-      } else if (P.heardAt) { P.heardAt = 0; stopRecorder(true); }
+      // Порог выше уровня, с которым микрофон слышит сам динамик (P.echo). Первые 0,6 с он ещё не измерен,
+      // а подавление эха на Android включается не сразу, поэтому там порог просто повыше.
+      if (!P.playAt) return; // говорит голос телефона или звук ещё не пошёл
+      const learning = now - P.playAt < 600;
+      const thr = Math.max(base * 2, learning ? 0.12 : 0.03, P.echo * 1.6);
+      // Запись начинаем уже с тихого начала слова, а решение «это перебивание» принимаем по громкости:
+      // набралось 140 мс громкого голоса, или 80 мс, если звук вместе с тихими краями длиннее 90 мс
+      // (в слове «стоп» громкая только гласная, около 100 мс; стук короче). Если это был кашель, ответ потом продолжится. Короткие провалы между слогами (до 400 мс) слово не обрывают.
+      const soft = Math.max(base, P.echo * 1.3);
+      if (lvl > soft) {
+        if (!P.heardAt) { P.heardAt = now; P.loud = 0; P.peak = 0; startRecorder(); }
+        P.softAt = now; P.peak = Math.max(P.peak, lvl);
+        if (lvl > thr) P.loud += dt;
+        if (P.loud >= 140 || (P.loud >= 80 && now - P.heardAt >= 90)) { P.heardAt = 0; bargeIn(); }
+      } else if (P.heardAt && now - P.softAt > 400) {
+        const t0 = P.heardAt; P.heardAt = 0; stopRecorder(true);
+        dlog('звук короткий или тихий, ответ не прерываю: пик ' + P.peak.toFixed(3) + ', порог ' + thr.toFixed(3) + ', громко ' + P.loud + ' мс, всего ' + (P.softAt - t0) + ' мс');
+      }
+      // Эхо запоминаем сразу только в первые 0,6 с. Дальше поднимаем медленно, иначе тихое начало слова
+      // принималось за эхо, порог рос вслед за голосом и короткое «стоп» его не догоняло.
+      if (lvl <= thr) P.echo = Math.min(0.12, lvl <= P.echo ? Math.max(P.echo * 0.98, lvl) : learning ? lvl : P.echo + (lvl - P.echo) * 0.05);
       return;
     }
     if (st !== 'listening' && st !== 'hearing') return;
@@ -267,58 +316,105 @@ body.voice-on #voicebar{display:flex}
     const blob = await stopRecorder(false);
     if (!blob || g !== V.gen) return;
     setState('thinking', 'Распознаю…', modeLabel());
+    let text;
     try {
-      const r = await voiceFetch('/api/stt', { method: 'POST', headers: { 'Content-Type': blob.type, 'X-Voice-Duration': dur.toFixed(1), 'X-Voice-Lang': S.lang }, body: blob });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) { if (paidUnavailable(data.code, data.error)) listen(g); return; }
-      handleUtterance(String(data.text || '').trim(), g);
+      const r = await paidRequest(API.stt, { method: 'POST', headers: { 'Content-Type': blob.type, 'X-Voice-Duration': dur.toFixed(1), 'X-Voice-Lang': S.lang }, body: blob });
+      text = String((await r.json().catch(() => ({}))).text || '').trim();
+      P.fails = 0;
     } catch (e) {
-      setState('listening', 'Нет связи с сервером', 'Попробуйте ещё раз');
-      later(() => listen(g), 1500);
+      if (g !== V.gen) return;
+      if (e.code || ++P.fails >= 3) { P.fails = 0; dropHeld(); if (paidUnavailable(e.code, e.msg)) listen(g); return; }
+      dropHeld();
+      setState('listening', 'Не расслышал из-за сбоя связи', 'Повторите, пожалуйста');
+      return later(() => listen(g), 1500);
     }
+    if (g !== V.gen) return;
+    // Ответ прервал шум или эхо самого ЗЕРКАЛА, а не слова: договариваем с того же места
+    if (P.held && (!text || isEcho(text, P.held.text))) { dlog('ложное перебивание, продолжаю ответ'); return resumeHeld(g); }
+    handleUtterance(text, g);
+  }
+  const words = t => String(t).toLowerCase().match(/[a-zа-яёіїєґ0-9]+/gi) || [];
+  function isEcho(text, reply) {
+    const w = words(text), own = new Set(words(reply));
+    return w.length >= 3 && w.filter(x => own.has(x)).length / w.length >= 0.75;
   }
 
+  // Ответ по частям. Состояние «говорит» ставим, только когда звук действительно пошёл: пока озвучка
+  // загружается (1–3 с), случайный шум не должен её отменять.
   async function paidSpeak(text, g) {
-    const parts = chunks(text);
-    P.abort = new AbortController();
-    const fetchPart = t => voiceFetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t, voice: S.voice }), signal: P.abort.signal })
-      .then(async r => { if (!r.ok) { const d = await r.json().catch(() => ({})); throw Object.assign(new Error('tts'), { code: d.code, msg: d.error }); } return URL.createObjectURL(await r.blob()); });
-    setState('speaking', 'ЗЕРКАЛО говорит', 'Начните говорить или нажмите круг, чтобы перебить');
-    let next = fetchPart(parts[0]);
-    for (let i = 0; i < parts.length; i++) {
-      let url;
-      try { url = await next; } catch (e) {
-        if (e.name === 'AbortError' || g !== V.gen) return;
-        if (e.code && paidUnavailable(e.code, e.msg)) return freeSpeak(parts.slice(i).join(' '), g);
-        return;
-      }
-      if (i + 1 < parts.length) next = fetchPart(parts[i + 1]); // готовим следующий кусок, пока звучит текущий
-      if (g !== V.gen || bar.dataset.st !== 'speaking') { URL.revokeObjectURL(url); return; }
-      await new Promise(res => {
-        P.audio.onended = P.audio.onerror = P.audio.onpause = () => res();
-        P.audio.src = url;
-        // скорость меняется на устройстве, без доплаты; высота голоса сохраняется
-        P.audio.defaultPlaybackRate = P.audio.playbackRate = S.rate;
-        P.audio.preservesPitch = P.audio.webkitPreservesPitch = true;
-        P.audio.play().catch(() => res());
-      });
-      URL.revokeObjectURL(url);
-      if (g !== V.gen || bar.dataset.st !== 'speaking') return;
+    const s = { text, parts: chunks(text), i: 0, at: 0, abort: new AbortController(), urls: [] };
+    P.echo = 0;
+    return playSay(s, g);
+  }
+  const loadPart = (s, i) => i >= s.parts.length ? null : s.urls[i] = s.urls[i] || paidRequest(API.tts, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: s.parts[i], voice: S.voice }), signal: s.abort.signal })
+    .then(r => r.blob()).then(b => ({ url: URL.createObjectURL(b) }), err => ({ err }));
+  async function playSay(s, g) {
+    P.say = s; P.playAt = 0;
+    setState('thinking', 'Готовлю голос…', modeLabel());
+    for (; s.i < s.parts.length; s.i++, s.at = 0) {
+      const part = await loadPart(s, s.i);
+      if (g !== V.gen) return;
+      loadPart(s, s.i + 1); // готовим следующий кусок, пока звучит текущий
+      let end = 'failed', err = part.err;
+      if (part.url) end = await playPart(part.url, s, g);
+      if (g !== V.gen || end === 'stopped') return;
+      if (end === 'ended') { URL.revokeObjectURL(part.url); continue; }
+      // Не озвучилось: остаток ответа читает голос телефона, молча не пропускаем
+      const rest = s.parts.slice(s.i).join(' '); dropSay(s); P.say = null; P.playAt = 0;
+      dlog('озвучка не удалась:', err ? err.code || 'сбой' : 'звук не запустился');
+      if (err && err.code && !paidUnavailable(err.code, err.msg)) return;
+      if (V.mode === 'quality') $('chatstatus').textContent = 'Сбой качественной озвучки, этот ответ читает голос устройства.';
+      return freeSpeak(rest, g);
     }
+    P.say = null; P.playAt = 0;
   }
-  function stopPaidAudio() {
-    try { P.abort?.abort(); } catch (e) {}
+  // 'ended' — дозвучало, 'stopped' — остановили мы, 'failed' — звук не пошёл
+  function playPart(url, s, g) {
+    return new Promise(res => {
+      const a = P.audio; let wd = null, retried = false;
+      const done = r => { clearTimeout(wd); a.onended = a.onerror = a.onpause = a.onplaying = null; P.end = null; res(r); };
+      P.end = done;
+      const play = () => { clearTimeout(wd); wd = later(() => done('failed'), 5000); a.play().catch(e => { if (P.end !== done || e.name === 'AbortError') return; dlog('play:', e.name); if (retried) return done('failed'); retried = true; clearTimeout(wd); later(() => { if (P.end === done) play(); }, 400); }); };
+      a.onplaying = () => { clearTimeout(wd); if (!P.playAt) P.playAt = Date.now(); setState('speaking', 'ЗЕРКАЛО говорит', 'Начните говорить или нажмите круг, чтобы перебить'); };
+      a.onended = () => done('ended');
+      a.onerror = () => done('failed');
+      // Паузу поставили не мы (Android забрал звук на момент): пробуем продолжить один раз
+      a.onpause = () => { if (a.ended) return; if (retried) return done('failed'); retried = true; dlog('звук прервала система'); later(() => { if (P.end === done) play(); }, 300); };
+      a.src = url;
+      if (s.at) a.currentTime = s.at;
+      // скорость меняется на устройстве, без доплаты; высота голоса сохраняется
+      a.defaultPlaybackRate = a.playbackRate = S.rate;
+      a.preservesPitch = a.webkitPreservesPitch = true;
+      play();
+    });
+  }
+  function dropSay(s) { if (!s) return; s.abort.abort(); s.urls.forEach(p => p.then(x => x.url && URL.revokeObjectURL(x.url))); }
+  function dropHeld() { dropSay(P.held); P.held = null; }
+  function resumeHeld(g) {
+    const s = P.held; P.held = null;
+    playSay(s, g).then(() => { if (g === V.gen) listen(g); });
+  }
+  function pauseAudio() {
+    const end = P.end;
     if (P.audio) { P.audio.onpause = null; P.audio.pause(); }
+    if (end) end('stopped');
+    P.playAt = 0;
   }
+  function stopPaidAudio() { pauseAudio(); dropSay(P.say); P.say = null; }
 
   /* ======================= БЕСПЛАТНЫЙ РЕЖИМ (устройство) ======================= */
-  const F = { rec: null, wait: null };
+  const F = { rec: null, wait: null, deaf: 0, tag: 0 };
+  // Если телефон не принимает один код языка, пробуем запасной
+  const TAGS = { uk: ['uk-UA', 'uk'], ru: ['ru-RU', 'ru'], en: ['en-US', 'en'] };
+  const LANG_BY = { uk: 'украинский', ru: 'русский', en: 'английский' };
+  const noLangHelp = l => 'Распознавание телефона не слышит ' + LANG_BY[l] + ' язык. ' + (PAID_OK ? 'Включите качественный голос (он понимает ' + LANG_BY[l] + ') или добавьте' : 'Добавьте') + ' язык в голосовой ввод ' + (ANDROID ? 'Google: Настройки → Система → Языки → Распознавание речи.' : 'устройства.');
   // acc — уже услышанная часть фразы. Если выбрана пауза длиннее короткой, после конца фразы
   // слушаем ещё (S.pause − 900) мс: продолжение склеивается, тишина — фраза уходит.
   function freeListen(g, acc = '') {
     if (IOS && bar.dataset.st !== 'tap-go') { setState('tap', 'Нажмите круг и говорите', modeLabel()); return; }
     const r = new SR(); F.rec = r;
-    r.lang = BCP[langCode()]; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    const lang = langCode(); if (F.lang !== lang) { F.lang = lang; F.tag = F.deaf = 0; }
+    r.lang = TAGS[lang][F.tag % 2]; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
     let text = '', err = '';
     const join = () => (acc + ' ' + text).trim();
     clearTimeout(F.wait);
@@ -335,9 +431,18 @@ body.voice-on #voicebar{display:flex}
     r.onend = () => {
       F.rec = null; clearTimeout(F.wait); dlog('rec end', text ? 'текст' : 'тишина', 'pause=' + S.pause, acc ? '(продолжение)' : '');
       if (g !== V.gen) return;
+      if (text) F.deaf = 0;
       if (text) return S.pause > 900 && !IOS ? freeListen(g, join()) : handleUtterance(join(), g);
       if (acc) return handleUtterance(acc, g);
       if (err === 'not-allowed' || err === 'service-not-allowed') return stop(IOS ? 'Нет доступа к распознаванию. Включите Диктовку: Настройки → Основные → Клавиатура.' : 'Нет доступа к микрофону.');
+      // Язык не поддерживается или речь слышна, а текста нет: пробуем запасной код языка, потом объясняем, что делать
+      const unsupported = err === 'language-not-supported';
+      if (unsupported || (heard && err !== 'aborted' && err !== 'network')) {
+        F.deaf++; F.tag++; dlog('нет текста для', r.lang, err);
+        if (unsupported && F.deaf >= 2) { F.deaf = 0; return stop(noLangHelp(lang)); }
+        if (F.deaf >= 3) { F.deaf = 0; $('chatstatus').textContent = noLangHelp(lang); }
+        return later(() => listen(g), 300);
+      }
       // Распознавание сразу обрывается без звука: так бывает в приложении с главного экрана iPhone.
       F.fails = Date.now() - (F.t0 || 0) < 1200 ? (F.fails || 0) + 1 : 0;
       if (F.fails >= 3) { F.fails = 0; return stop(IOS && STANDALONE
@@ -379,11 +484,12 @@ body.voice-on #voicebar{display:flex}
     return new Promise(res => {
       const synth = window.speechSynthesis;
       if (synth.speaking || synth.pending) synth.cancel();
-      const lang = S.lang === 'auto' ? textLang(text) : S.lang;
+      const lang = textLang(text); // по тексту ответа: ЗЕРКАЛО может ответить не на языке вопроса
       const all = synth.getVoices(), voice = pickVoice(all, lang);
       dlog('speak lang=' + lang, 'gender=' + S.gender, 'rate=' + ttsRate(), 'voices=' + all.length, 'for lang: ' + all.filter(v => v.lang && v.lang.toLowerCase().startsWith(lang)).map(v => v.name + (v.localService ? '' : '(net)')).join(', '), '→ ' + (voice ? voice.name : 'системный'), 'paused=' + synth.paused);
       const parts = chunks(text, 220); let i = 0;
       setState('speaking', 'ЗЕРКАЛО говорит', 'Нажмите круг, чтобы перебить');
+      const silent = () => { dlog('нет голоса для', lang); $('chatstatus').textContent = 'На этом устройстве нет голоса для языка ответа (' + LANG_BY[lang] + '): ответ только текстом. Добавьте голос (' + (IOS ? 'Настройки → Универсальный доступ → Устный контент → Голоса' : 'в настройках синтеза речи') + ') или включите качественный режим.'; res(); };
       const nextPart = () => {
         if (g !== V.gen || bar.dataset.st !== 'speaking' || i >= parts.length) return res();
         say(parts[i++], voice);
@@ -397,14 +503,15 @@ body.voice-on #voicebar{display:flex}
         // на устройстве нет мужского голоса для этого языка: делаем голос ниже по тону
         if (S.gender === 'male' && !(v && MALE.test(v.name + ' ' + v.voiceURI))) u.pitch = 0.7;
         let started = false;
-        const wd = v ? later(() => {
+        const wd = later(() => {
           if (started || g !== V.gen || bar.dataset.st !== 'speaking') return;
+          if (!v) { u.onend = u.onerror = null; synth.cancel(); return silent(); }
           dlog('нет звука 2 с:', v.name, '→ системный'); SILENT.add(v.voiceURI); u.onend = u.onerror = null; synth.cancel();
           say(part, null);
-        }, 2000) : null;
+        }, v ? 2000 : 4000);
         u.onstart = () => { started = true; clearTimeout(wd); dlog('onstart', v ? v.name : 'системный'); };
         u.onend = () => { clearTimeout(wd); dlog('onend', started ? '' : '(без onstart)'); nextPart(); };
-        u.onerror = e => { clearTimeout(wd); dlog('onerror', e && e.error); if (!started && v && g === V.gen && bar.dataset.st === 'speaking') { SILENT.add(v.voiceURI); return say(part, null); } res(); };
+        u.onerror = e => { clearTimeout(wd); dlog('onerror', e && e.error); if (!started && v && g === V.gen && bar.dataset.st === 'speaking') { SILENT.add(v.voiceURI); return say(part, null); } if (!started && g === V.gen && bar.dataset.st === 'speaking') return silent(); res(); };
         synth.speak(u);
       };
       nextPart();
@@ -422,6 +529,11 @@ body.voice-on #voicebar{display:flex}
       setState('thinking', 'Подтвердите или отмените изменение памяти на экране', 'Потом разговор продолжится');
       return later(() => listen(g), 500);
     }
+    if (V.mode === 'quality' && P.heardAt && P.loud && P.rec && bar.dataset.st === 'speaking') {
+      // ответ закончился, пока человек уже говорил: не выбрасываем начатую запись
+      P.heardAt = 0; P.speaking = true; P.quietAt = 0; dlog('ответ закончился посреди слова, дослушиваю');
+      return setState('hearing', 'Слышу…', modeLabel());
+    }
     if (V.mode === 'quality') { P.speaking = false; P.heardAt = 0; startRecorder(); setState('listening', 'Слушаю… Говорите', modeLabel()); }
     else freeListen(g);
   }
@@ -430,9 +542,11 @@ body.voice-on #voicebar{display:flex}
   // Перебили голосом: замолкаем и продолжаем уже начатую запись фразы пользователя
   function bargeIn() {
     ++V.gen;
-    stopPaidAudio();
-    try { window.speechSynthesis?.cancel(); } catch (e) {}
-    dlog('перебивание голосом');
+    // ответ не выбрасываем: если это был шум, договорим с этого места (чуть раньше, чтобы не терять слово)
+    const s = P.say; P.say = null;
+    if (s) { s.at = Math.max(0, P.audio.currentTime - 0.4); dropHeld(); P.held = s; }
+    pauseAudio();
+    dlog('перебивание голосом, порог эха ' + P.echo.toFixed(3));
     P.speaking = true; P.quietAt = 0;
     setState('hearing', 'Слышу…', modeLabel());
   }
@@ -453,8 +567,9 @@ body.voice-on #voicebar{display:flex}
       $('chatstatus').textContent = 'Голосовой режим не поддерживается этим устройством. Можно общаться текстом.';
       return;
     }
+    if (V.mode === 'quality') unlockAudio(); // тоже синхронно
     V.on = true; V.gen++; V.note = '';
-    dlog('start mode=' + V.mode, 'pause=' + S.pause, 'rate=' + S.rate, 'IOS=' + IOS, 'FREE_OK=' + FREE_OK, 'PAID_OK=' + PAID_OK);
+    dlog('voice.js 2.22, start mode=' + V.mode, 'lang=' + S.lang, 'pause=' + S.pause, 'rate=' + S.rate, 'IOS=' + IOS, 'FREE_OK=' + FREE_OK, 'PAID_OK=' + PAID_OK);
     document.body.classList.add('voice-on'); btn.classList.add('on');
     setState('thinking', 'Включаю микрофон…', modeLabel());
     try {
@@ -502,6 +617,7 @@ body.voice-on #voicebar{display:flex}
       <div class="hint" id="vModeHint"></div>
       <label for="vLang">Язык речи</label>
       <select id="vLang"><option value="auto">Автоматически</option><option value="uk">Українська</option><option value="ru">Русский</option><option value="en">English</option></select>
+      <div class="hint" id="vLangHint"></div>
       <label for="vVoice">Голос (качественный режим)</label>
       <select id="vVoice">${VOICES.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>
       <label>Голос (бесплатный режим)</label>
@@ -522,6 +638,8 @@ body.voice-on #voicebar{display:flex}
         : IOS && STANDALONE ? 'В приложении с главного экрана iPhone бесплатное распознавание речи не работает (ограничение iOS): используйте качественный голос или откройте ЗЕРКАЛО в Safari.'
         : FREE_OK ? (IOS ? 'Бесплатно, средствами устройства. На iPhone: нажмите круг и говорите.' : 'Бесплатно, средствами устройства. Качество голоса зависит от телефона.')
         : 'Бесплатный режим не поддерживается этим устройством.';
+      $('vLangHint').textContent = S.mode === 'quality' ? '' : 'Бесплатное распознавание слушает один язык: '
+        + (S.lang === 'auto' ? 'сейчас язык телефона (' + LANG_BY[langCode()] + ').' : LANG_BY[S.lang] + '.') + ' Говорите на нём; разные языки сам различает качественный режим.';
       $('vLang').value = S.lang; $('vVoice').value = S.voice; $('vRate').value = S.rate; $('vPause').value = S.pause;
       card.querySelectorAll('[data-vgender]').forEach(b => b.classList.toggle('active', b.dataset.vgender === S.gender));
       // мужского голоса для языка на устройстве может не быть: подсказываем, где его добавить
@@ -550,7 +668,7 @@ body.voice-on #voicebar{display:flex}
     });
     $('vRate').onchange = e => { S.rate = +e.target.value; save(); if (P.audio) P.audio.playbackRate = S.rate; };
     $('vPause').onchange = e => { S.pause = +e.target.value; save(); };
-    $('vLang').onchange = e => { S.lang = e.target.value; save(); };
+    $('vLang').onchange = e => { S.lang = e.target.value; save(); hint(); };
     $('vVoice').onchange = e => { S.voice = e.target.value; save(); };
     hint();
   }
