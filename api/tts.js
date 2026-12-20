@@ -1,4 +1,4 @@
-// POST /api/tts — озвучка ответа (режим «Качественный»).
+// POST /api/chat/tts (файл api/chat/tts.js) — озвучка ответа (режим «Качественный»).
 // Тело: { text, voice? }  (text до 1200 символов; длинные ответы клиент режет по предложениям)
 // Ответ: audio/mpeg или { code, error }.
 const v = require('../lib/voice-common');
@@ -32,6 +32,7 @@ module.exports = async (req, res) => {
   const seconds = text.length / CHARS_PER_SEC;
   const r = await v.reserve(req, cfg, seconds, text.length / 1000 * cfg.ttsPer1k);
   if (!r.ok) return v.send(res, r.status, r.body);
+  res.setHeader('X-Voice-Usage', r.usage);
 
   if (!cfg.key) {
     const wav = mockWav(Math.min(4, 0.6 + seconds / 4));
@@ -47,16 +48,17 @@ module.exports = async (req, res) => {
     const ai = await fetch('https://api.openai.com/v1/audio/speech', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(25000),
     });
-    if (!ai.ok) throw new Error('openai ' + ai.status);
+    if (!ai.ok) throw Object.assign(new Error('openai ' + ai.status), { status: ai.status });
     const audio = Buffer.from(await ai.arrayBuffer());
     res.statusCode = 200;
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Cache-Control', 'no-store');
     return res.end(audio);
   } catch (e) {
+    console.error('voice upstream:', e.message); // видно в Vercel → Logs
     await r.rollback();
-    return v.send(res, 502, { code: 'upstream', error: 'Сервис озвучки не ответил' });
+    return v.send(res, 502, { code: 'upstream', reason: e.status ? 'openai_' + e.status : e.name, error: 'Сервис озвучки не ответил' });
   }
 };

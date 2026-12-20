@@ -1,4 +1,4 @@
-// POST /api/stt — распознавание речи (режим «Качественный»).
+// POST /api/chat/stt (файл api/chat/stt.js) — распознавание речи (режим «Качественный»).
 // Тело запроса: аудио как есть (audio/webm, audio/mp4, audio/ogg, audio/wav).
 // Заголовки: X-Voice-Device (анонимный id), X-Voice-Duration (сек), X-Voice-Lang (auto|uk|ru|en),
 //            X-Zerkalo-Access-Code (если используется).
@@ -22,6 +22,7 @@ module.exports = async (req, res) => {
   const seconds = Math.max(claimed, audio.length / 16000);
   const r = await v.reserve(req, cfg, seconds, seconds / 60 * cfg.sttPerMin);
   if (!r.ok) return v.send(res, r.status, r.body);
+  res.setHeader('X-Voice-Usage', r.usage);
 
   const type = String(req.headers['content-type'] || 'audio/webm').split(';')[0].trim();
   const lang = String(req.headers['x-voice-lang'] || 'auto');
@@ -37,13 +38,14 @@ module.exports = async (req, res) => {
     form.append('response_format', 'json');
     if (['uk', 'ru', 'en'].includes(lang)) form.append('language', lang);
     const ai = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-      method: 'POST', headers: { Authorization: 'Bearer ' + cfg.key }, body: form,
+      method: 'POST', headers: { Authorization: 'Bearer ' + cfg.key }, body: form, signal: AbortSignal.timeout(25000),
     });
-    if (!ai.ok) throw new Error('openai ' + ai.status);
+    if (!ai.ok) throw Object.assign(new Error('openai ' + ai.status), { status: ai.status });
     const data = await ai.json();
     return v.send(res, 200, { text: String(data.text || '').trim() });
   } catch (e) {
+    console.error('voice upstream:', e.message); // видно в Vercel → Logs
     await r.rollback();
-    return v.send(res, 502, { code: 'upstream', error: 'Сервис распознавания не ответил' });
+    return v.send(res, 502, { code: 'upstream', reason: e.status ? 'openai_' + e.status : e.name, error: 'Сервис распознавания не ответил' });
   }
 };
