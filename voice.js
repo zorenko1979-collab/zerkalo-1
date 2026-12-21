@@ -115,6 +115,26 @@ body.voice-on #voicebar{display:flex}
   const ANDROID = /Android/i.test(navigator.userAgent);
   const ttsRate = () => ANDROID ? Math.round((1 + (S.rate - 1) * 1.6) * 100) / 100 : S.rate;
 
+  // Текст для озвучки: без символов разметки (звёздочки, решётки, обратные кавычки, ссылки). В чате текст не меняется.
+  function spoken(text) {
+    return String(text)
+      .replace(/```[^\n`]*\n?/g, '\n')
+      .replace(/!?\[([^\]\n]+)\]\([^)\n]*\)/g, '$1')
+      .replace(/https?:\/\/\S+/g, ' ')
+      .replace(/(\d)[ \t]*\*[ \t]*(?=\d)/g, '$1 × ')
+      .split('\n').map(l => l
+        .replace(/^\s*(?:>\s*)+/, '')
+        .replace(/^\s*(?:[-*_=]\s*){3,}$/, '')
+        .replace(/^\s*\|?[\s:|-]*-{3,}[\s:|-]*$/, '')
+        .replace(/^\s*#{1,6}\s+/, '')
+        .replace(/^\s*[-*+•]\s+/, '')
+        .replace(/\s*\|\s*/g, ', ').replace(/^[\s,]+|[\s,]+$/g, '')
+        .replace(/~~|[*`]/g, '').replace(/_+/g, ' ').replace(/(^|\s)#+(?=\s|$)/g, '$1').trim())
+      .filter(l => /[^\s.,:;!?-]/.test(l))
+      .map(l => /[.!?…:;,]["»”)]*$/.test(l) ? l : l + '.') // заголовок или пункт списка: пауза в конце строки
+      .join(' ').replace(/[ \t]+/g, ' ').replace(/ +(?=[,.!?;:])/g, '').trim();
+  }
+
   function chunks(text, max = 380) {
     const parts = String(text).replace(/\s+/g, ' ').match(/[^.!?…]+[.!?…]*\s*/g) || [text];
     const out = []; let cur = '';
@@ -152,8 +172,8 @@ body.voice-on #voicebar{display:flex}
   const later = (fn, ms) => setTimeout(fn, ms);
 
   /* ---------- серверные ошибки платного режима ---------- */
-  function paidUnavailable(code, msg) {
-    const why = code === 'limit' ? 'Лимит качественного голоса на сегодня исчерпан.'
+  function paidUnavailable(code, msg, scope) {
+    const why = code === 'limit' ? (scope === 'budget' ? 'Месячный лимит качественного голоса исчерпан.' : 'Лимит качественного голоса на сегодня исчерпан.')
       : code === 'disabled' ? 'Качественный голос выключен.'
       : code === 'accounting' ? 'Качественный голос недоступен.'
       : msg || 'Качественный голос недоступен.';
@@ -198,7 +218,7 @@ body.voice-on #voicebar{display:flex}
       } catch (e) { if (e.name === 'AbortError') throw e; d = { reason: e.message }; }
       dlog('сбой', url, status, d.code || '', d.reason || '');
       const final = FINAL.includes(d.code);
-      if (final || i || (status >= 400 && status < 500)) throw Object.assign(new Error('voice'), { code: final ? d.code : '', msg: d.error });
+      if (final || i || (status >= 400 && status < 500)) throw Object.assign(new Error('voice'), { code: final ? d.code : '', msg: d.error, scope: d.scope });
       await new Promise(r => later(r, 500));
     }
   }
@@ -249,16 +269,18 @@ body.voice-on #voicebar{display:flex}
   }
   function startRecorder() {
     stopRecorder(true);
-    P.recChunks = []; P.recStart = Date.now();
+    // У каждой записи свой список кусков. Остановленная запись отдаёт последний кусок с опозданием, и раньше он
+    // попадал в начало новой: файл выходил повреждённым, и OpenAI отвечал 400.
+    const list = []; P.recChunks = list; P.recStart = Date.now();
     P.rec = new MediaRecorder(P.stream, P.mime ? { mimeType: P.mime } : undefined);
-    P.rec.ondataavailable = e => { if (e.data && e.data.size) P.recChunks.push(e.data); };
+    P.rec.ondataavailable = e => { if (e.data && e.data.size) list.push(e.data); };
     P.rec.start(250);
   }
   function stopRecorder(discard) {
-    const r = P.rec; P.rec = null;
+    const r = P.rec, list = P.recChunks; P.rec = null;
     if (!r || r.state === 'inactive') return Promise.resolve(null);
     return new Promise(res => {
-      r.onstop = () => res(discard ? null : new Blob(P.recChunks, { type: r.mimeType || P.mime || 'audio/webm' }));
+      r.onstop = () => res(discard ? null : new Blob(list, { type: r.mimeType || P.mime || 'audio/webm' }));
       try { r.stop(); } catch (e) { res(null); }
     });
   }
@@ -315,6 +337,10 @@ body.voice-on #voicebar{display:flex}
     const dur = (Date.now() - P.recStart) / 1000;
     const blob = await stopRecorder(false);
     if (!blob || g !== V.gen) return;
+    if (DBG) blob.slice(0, 12).arrayBuffer().then(b => { // файл целый, если начинается с заголовка webm, mp4, ogg
+      const h = String.fromCharCode(...new Uint8Array(b));
+      dlog('запись ' + Math.round(blob.size / 1024) + ' КБ, ' + dur.toFixed(1) + ' с,', h.startsWith('\x1aE\xdf\xa3') || h.slice(4, 8) === 'ftyp' || h.startsWith('OggS') ? 'файл целый' : 'ФАЙЛ ПОВРЕЖДЁН');
+    });
     setState('thinking', 'Распознаю…', modeLabel());
     let text;
     try {
@@ -323,7 +349,7 @@ body.voice-on #voicebar{display:flex}
       P.fails = 0;
     } catch (e) {
       if (g !== V.gen) return;
-      if (e.code || ++P.fails >= 3) { P.fails = 0; dropHeld(); if (paidUnavailable(e.code, e.msg)) listen(g); return; }
+      if (e.code || ++P.fails >= 3) { P.fails = 0; dropHeld(); if (paidUnavailable(e.code, e.msg, e.scope)) listen(g); return; }
       dropHeld();
       setState('listening', 'Не расслышал из-за сбоя связи', 'Повторите, пожалуйста');
       return later(() => listen(g), 1500);
@@ -362,7 +388,7 @@ body.voice-on #voicebar{display:flex}
       // Не озвучилось: остаток ответа читает голос телефона, молча не пропускаем
       const rest = s.parts.slice(s.i).join(' '); dropSay(s); P.say = null; P.playAt = 0;
       dlog('озвучка не удалась:', err ? err.code || 'сбой' : 'звук не запустился');
-      if (err && err.code && !paidUnavailable(err.code, err.msg)) return;
+      if (err && err.code && !paidUnavailable(err.code, err.msg, err.scope)) return;
       if (V.mode === 'quality') $('chatstatus').textContent = 'Сбой качественной озвучки, этот ответ читает голос устройства.';
       return freeSpeak(rest, g);
     }
@@ -537,7 +563,11 @@ body.voice-on #voicebar{display:flex}
     if (V.mode === 'quality') { P.speaking = false; P.heardAt = 0; startRecorder(); setState('listening', 'Слушаю… Говорите', modeLabel()); }
     else freeListen(g);
   }
-  function speak(text, g) { return V.mode === 'quality' ? paidSpeak(text, g) : freeSpeak(text, g); }
+  async function speak(text, g) {
+    const t = spoken(text);
+    if (!t) return; // в ответе только символы: озвучивать нечего
+    return V.mode === 'quality' ? paidSpeak(t, g) : freeSpeak(t, g);
+  }
 
   // Перебили голосом: замолкаем и продолжаем уже начатую запись фразы пользователя
   function bargeIn() {
@@ -569,7 +599,7 @@ body.voice-on #voicebar{display:flex}
     }
     if (V.mode === 'quality') unlockAudio(); // тоже синхронно
     V.on = true; V.gen++; V.note = '';
-    dlog('voice.js 2.22, start mode=' + V.mode, 'lang=' + S.lang, 'pause=' + S.pause, 'rate=' + S.rate, 'IOS=' + IOS, 'FREE_OK=' + FREE_OK, 'PAID_OK=' + PAID_OK);
+    dlog('voice.js 2.23, start mode=' + V.mode, 'lang=' + S.lang, 'pause=' + S.pause, 'rate=' + S.rate, 'IOS=' + IOS, 'FREE_OK=' + FREE_OK, 'PAID_OK=' + PAID_OK);
     document.body.classList.add('voice-on'); btn.classList.add('on');
     setState('thinking', 'Включаю микрофон…', modeLabel());
     try {
@@ -634,7 +664,7 @@ body.voice-on #voicebar{display:flex}
       card.querySelector('[data-vmode=quality]').disabled = !PAID_OK;
       card.querySelector('[data-vmode=free]').disabled = !FREE_OK;
       $('vModeHint').textContent = S.mode === 'quality'
-        ? 'Живой голос и разговор без кнопок. Использует платный сервис, действует дневной лимит.'
+        ? 'Живой голос и разговор без кнопок. Использует платный сервис, действуют дневной и месячный лимиты.'
         : IOS && STANDALONE ? 'В приложении с главного экрана iPhone бесплатное распознавание речи не работает (ограничение iOS): используйте качественный голос или откройте ЗЕРКАЛО в Safari.'
         : FREE_OK ? (IOS ? 'Бесплатно, средствами устройства. На iPhone: нажмите круг и говорите.' : 'Бесплатно, средствами устройства. Качество голоса зависит от телефона.')
         : 'Бесплатный режим не поддерживается этим устройством.';
