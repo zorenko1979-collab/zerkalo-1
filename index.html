@@ -274,6 +274,17 @@ body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
 
     <!-- ===== Настройки ЗЕРКАЛА (перенесено без изменений) ===== -->
     <div class="pane" id="paneSettings">
+      <div class="card">
+  <label class="switch">
+    Собеседник учитывает дневник
+    <input type="checkbox" id="diaryAccess" autocomplete="off"
+      onchange="if(this.checked && !confirm('Разрешить передачу последних 30 текстовых записей дневника в OpenAI при общении?')) this.checked=false">
+  </label>
+  <div class="note">
+    Доступ к дневнику включается только с твоего разрешения.
+    До 1500 символов каждой записи.
+  </div>
+</div>
       <label for="experienceProfile">📂 ОПЫТ</label>
       <select id="experienceProfile">
         <option value="clean">Чистый ИИ</option>
@@ -703,6 +714,19 @@ $('chatsend').onclick=async()=>{
     message,
     history: chatHistory.slice(-12),
     personalMemory: memorySnapshot.map(item => item.note),
+    diaryAccess: $('diaryAccess')?.checked === true,
+
+diaryEntries: $('diaryAccess')?.checked
+  ? entries.slice()
+      .sort((a,b) => Number(a.t) - Number(b.t))
+      .slice(-30)
+      .map(e => ({
+        t: e.t,
+        text: e.text.length > 1500
+          ? e.text.slice(0, 1487) + ' [сокращено]'
+          : e.text
+      }))
+  : [],
     collectExperience: collecting,
     memoryActions: true,
     experienceProfile: $('experienceProfile')?.value || 'clean',
