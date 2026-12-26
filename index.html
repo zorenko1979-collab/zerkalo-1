@@ -748,7 +748,38 @@ $('chatsend').onclick=async()=>{
     const memorySnapshot = collecting ? myExperience
       .filter(item => item && typeof item.note === 'string' && item.note.trim())
       .slice(-30) : [];
-    const sendRequest = (code = '') => fetch('/api/chat', {
+    const diarySnapshot = [];
+
+if ($('diaryAccess')?.checked === true) {
+  const recent = entries.slice()
+    .sort((a,b) => Number(a.t) - Number(b.t))
+    .slice(-30);
+
+  for (const e of recent) {
+    if (!$('diaryAccess')?.checked) break;
+
+    const description = e.photoId
+      ? await window.ZerkaloPhotoAnalysis?.getDescription(e.photoId)
+      : '';
+
+    const clip = (s,n) => s.length > n
+      ? s.slice(0,n-13) + ' [сокращено]'
+      : s;
+
+    const text = description
+      ? clip(e.text,900) +
+        '\n[Описание фото от ИИ, может ошибаться]: ' +
+        clip(description,500)
+      : clip(e.text,1500);
+
+    diarySnapshot.push({
+      t:e.t,
+      text
+    });
+  }
+}
+
+const sendRequest = (code = '') => fetch('/api/chat', {
   method: 'POST',
   credentials: 'same-origin',
   headers: {
@@ -760,18 +791,7 @@ $('chatsend').onclick=async()=>{
     history: chatHistory.slice(-12),
     personalMemory: memorySnapshot.map(item => item.note),
     diaryAccess: $('diaryAccess')?.checked === true,
-
-diaryEntries: $('diaryAccess')?.checked
-  ? entries.slice()
-      .sort((a,b) => Number(a.t) - Number(b.t))
-      .slice(-30)
-      .map(e => ({
-        t: e.t,
-        text: e.text.length > 1500
-          ? e.text.slice(0, 1487) + ' [сокращено]'
-          : e.text
-      }))
-  : [],
+    diaryEntries: $('diaryAccess')?.checked ? diarySnapshot : [],
     collectExperience: collecting,
     memoryActions: true,
     experienceProfile: $('experienceProfile')?.value || 'clean',
@@ -1597,6 +1617,6 @@ scrollChat();
   <script src="diary-voice.js"></script>
   <script src="patterns-ui.js?v=1"></script>
   <script src="diary-media.js?v=1"></script>
-  <script src="photo-analysis.js?v=1"></script>
+  <script src="photo-analysis.js?v=2"></script>
 </body>
 </html>
