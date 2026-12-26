@@ -274,17 +274,62 @@ body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
 
     <!-- ===== Настройки ЗЕРКАЛА (перенесено без изменений) ===== -->
     <div class="pane" id="paneSettings">
-      <div class="card">
+      
+  <div class="card">
   <label class="switch">
-    Собеседник учитывает дневник
-    <input type="checkbox" id="diaryAccess" autocomplete="off"
-      onchange="if(this.checked && !confirm('Разрешить передачу последних 30 текстовых записей дневника в OpenAI при общении?')) this.checked=false">
+    Доступ ИИ к дневнику и медиа
+    <input type="checkbox" id="diaryAccess" autocomplete="off">
   </label>
+
   <div class="note">
-    Доступ к дневнику включается только с твоего разрешения.
-    До 1500 символов каждой записи.
+    Разрешить передачу записей и выбранных фото или видео
+    в OpenAI для общения и анализа по запросу.
+    Автоматического анализа всех файлов нет.
+    Разрешение можно отключить в любое время.
   </div>
 </div>
+
+<script>
+(() => {
+  const toggle = document.getElementById('diaryAccess');
+  const key = 'zerkalo_diary_ai_consent_v2';
+
+  function restoreConsent() {
+    try {
+      toggle.checked = localStorage.getItem(key) === 'yes';
+    } catch (_) {
+      toggle.checked = false;
+    }
+  }
+
+  restoreConsent();
+
+  toggle.onchange = () => {
+    if (toggle.checked && !confirm(
+      'Разрешить передачу записей и выбранных фото или видео в OpenAI при общении и анализе по запросу? Это может использовать платный API.'
+    )) {
+      toggle.checked = false;
+    }
+
+    try {
+      if (toggle.checked) {
+        localStorage.setItem(key, 'yes');
+      } else {
+        localStorage.removeItem(key);
+      }
+    } catch (_) {
+      toggle.checked = false;
+      alert('Не удалось сохранить разрешение. Проверь настройки.');
+    }
+  };
+
+  window.addEventListener('storage', event => {
+    if (event.key === key || event.key === null) {
+      restoreConsent();
+    }
+  });
+})();
+</script>
       <label for="experienceProfile">📂 ОПЫТ</label>
       <select id="experienceProfile">
         <option value="clean">Чистый ИИ</option>
