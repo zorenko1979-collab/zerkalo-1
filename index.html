@@ -822,24 +822,27 @@ function esc(s){
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'
   }[c]));
 }
-
 function render(){
   $('entries').innerHTML=entries.map((e,i)=>
     `<div class="card">
       <div class="date">${esc(new Date(Number(e.t)).toLocaleString('ru-RU'))}</div>
       <div style="white-space:pre-wrap">${esc(e.text)}</div>
+
+      ${e.photoId ? `<div data-photo-id="${esc(e.photoId)}"></div>` : ''}
+
       <button type="button" data-delete-entry="${i}" style="width:auto;padding:6px 12px;margin-top:10px;font-size:13px;opacity:.7">Удалить</button>
     </div>`
   ).reverse().join('');
 
-  $('entries').onclick=event=>{
+  $('entries').onclick=async event=>{
     const btn=event.target.closest('[data-delete-entry]');
     if(!btn)return;
 
     const i=Number(btn.dataset.deleteEntry);
+
     if(!Number.isInteger(i)||i<0||i>=entries.length)return;
 
-    if(!confirm('Удалить эту запись?'))return;
+    if(!confirm('Удалить эту запись вместе с фотографией?'))return;
 
     const removed=entries.splice(i,1)[0];
 
@@ -851,6 +854,15 @@ function render(){
     render();
     $('result').replaceChildren();
     $('status').textContent='Всего записей: '+entries.length;
+
+    if(removed.photoId &&
+       !entries.some(e=>e.photoId===removed.photoId)){
+      try{
+        await window.ZerkaloDiaryMedia.remove(removed.photoId);
+      }catch(e){
+        $('status').textContent='Запись удалена, но не удалось удалить файл фото.';
+      }
+    }
   };
 }
 
@@ -876,25 +888,64 @@ $('write').onclick=()=>{
 $('cancel').onclick=()=>{
   editor(false);
   $('input').value='';
+  window.ZerkaloDiaryMedia?.clearDraft();
 };
 
-$('save').onclick=()=>{
+$('save').onclick=async()=>{
+  const media=window.ZerkaloDiaryMedia;
   const v=$('input').value.trim();
-  if(!v)return;
 
-  const oldLength=entries.length;
-  entries.push({t:Date.now(),text:v});
+  if(!v&&!media?.hasDraft())return;
+  if($('save').disabled)return;
 
-  if(!persist()){
-    entries.length=oldLength;
-    return;
+  $('save').disabled=true;
+  $('cancel').disabled=true;
+  $('input').disabled=true;
+  media?.setBusy(true);
+
+  let photoId=null;
+
+  try{
+    if(media?.hasDraft()){
+      photoId=await media.saveDraft();
+    }
+
+    const entry={
+      t:Date.now(),
+      text:v
+    };
+
+    if(photoId)entry.photoId=photoId;
+
+    entries.push(entry);
+
+    if(!persist()){
+      entries.pop();
+
+      if(photoId){
+        await media.remove(photoId).catch(()=>{});
+      }
+
+      return;
+    }
+
+    media?.clearDraft();
+    $('input').value='';
+    editor(false);
+    $('status').textContent='Записал.';
+    render();
+
+  }catch(e){
+    $('status').textContent='Не удалось сохранить фото. Попробуй ещё раз.';
+
+  }finally{
+    $('save').disabled=false;
+    $('cancel').disabled=false;
+    $('input').disabled=false;
+    media?.setBusy(false);
   }
-
-  $('input').value='';
-  editor(false);
-  $('status').textContent='Записал.';
-  render();
 };
+
 
 $('voice').onclick=()=>{
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -1500,5 +1551,6 @@ scrollChat();
   <script src="minimal-ui.js"></script>
   <script src="diary-voice.js"></script>
   <script src="patterns-ui.js?v=1"></script>
+  <script src="diary-media.js?v=1"></script>
 </body>
 </html>
