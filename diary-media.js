@@ -1,9 +1,7 @@
 (() => {
   const $ = id => document.getElementById(id);
-
   const text = $('input');
   const list = $('entries');
-
   if (!text || !list) return;
 
   const DB = 'zerkalo_diary_media';
@@ -39,8 +37,17 @@
     const db = await openDB();
 
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, mode);
-      const req = action(tx.objectStore(STORE));
+      let tx, req;
+
+      try {
+        tx = db.transaction(STORE, mode);
+        req = action(tx.objectStore(STORE));
+
+      } catch (error) {
+        db.close();
+        reject(error);
+        return;
+      }
 
       tx.oncomplete = () => {
         db.close();
@@ -58,46 +65,69 @@
 
   const choose = document.createElement('button');
   choose.type = 'button';
-  choose.textContent = '📷 Добавить фото';
+  choose.textContent = '📎 Фото или видео';
 
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
-  fileInput.accept = 'image/*';
+  fileInput.accept = 'image/*,video/*';
   fileInput.style.display = 'none';
 
   const preview = document.createElement('div');
   preview.hidden = true;
 
-  const img = document.createElement('img');
-  img.alt = 'Выбранное фото';
-
-  img.style.cssText =
-    'display:block;width:100%;max-height:250px;object-fit:contain;border-radius:12px;margin:10px 0;';
+  const previewMedia = document.createElement('div');
 
   const removeDraft = document.createElement('button');
   removeDraft.type = 'button';
-  removeDraft.textContent = 'Убрать фото';
+  removeDraft.textContent = 'Убрать вложение';
 
-  preview.append(img, removeDraft);
+  preview.append(previewMedia, removeDraft);
   box.append(choose, fileInput, preview);
-
   text.after(box);
+
+  function mediaElement(blob, url, small = false) {
+    const isVideo = blob.type.startsWith('video/');
+
+    const node = document.createElement(
+      isVideo ? 'video' : 'img'
+    );
+
+    if (isVideo) {
+      node.controls = true;
+      node.playsInline = true;
+      node.preload = 'metadata';
+
+    } else {
+      node.alt = 'Фото дневника';
+      if (!small) node.loading = 'lazy';
+    }
+
+    node.style.cssText =
+      'display:block;width:100%;max-height:' +
+      (small ? '250px' : '400px') +
+      ';object-fit:contain;border-radius:12px;margin:10px 0;';
+
+    node.src = url;
+
+    return node;
+  }
 
   function clearDraft() {
     draft = null;
 
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-      previewUrl = null;
-    }
+    previewMedia.querySelector('video')?.pause();
+    previewMedia.replaceChildren();
 
-    img.removeAttribute('src');
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+
+    previewUrl = null;
     preview.hidden = true;
     fileInput.value = '';
-    choose.textContent = '📷 Добавить фото';
+    choose.textContent = '📎 Фото или видео';
   }
 
   choose.onclick = () => fileInput.click();
+
   removeDraft.onclick = clearDraft;
 
   fileInput.onchange = () => {
@@ -105,13 +135,19 @@
 
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      alert('Выбери изображение.');
+    const isVideo = file.type.startsWith('video/');
+
+    if (!isVideo && !file.type.startsWith('image/')) {
+      alert('Выбери фотографию или видео.');
+      fileInput.value = '';
       return;
     }
 
-    if (file.size > 20 * 1024 * 1024) {
-      alert('Фото слишком большое. Максимум 20 МБ.');
+    const max = isVideo ? 100 : 20;
+
+    if (file.size > max * 1024 * 1024) {
+      alert('Файл слишком большой. Максимум ' + max + ' МБ.');
+      fileInput.value = '';
       return;
     }
 
@@ -119,10 +155,13 @@
 
     draft = file;
     previewUrl = URL.createObjectURL(file);
-    img.src = previewUrl;
+
+    previewMedia.append(
+      mediaElement(file, previewUrl, true)
+    );
 
     preview.hidden = false;
-    choose.textContent = '📷 Выбрать другое фото';
+    choose.textContent = '📎 Выбрать другой файл';
 
     text.style.display = 'block';
     $('actions').style.display = 'grid';
@@ -144,12 +183,12 @@
   }
 
   async function remove(id) {
-    if (!id) return;
-
-    await operation(
-      'readwrite',
-      store => store.delete(id)
-    );
+    if (id) {
+      await operation(
+        'readwrite',
+        store => store.delete(id)
+      );
+    }
   }
 
   function setBusy(value) {
@@ -167,12 +206,10 @@
 
     urls.clear();
 
-    const hosts = list.querySelectorAll('[data-photo-id]');
-
-    for (const host of hosts) {
+    for (const host of list.querySelectorAll('[data-photo-id]')) {
       if (version !== renderVersion) return;
 
-      host.textContent = 'Загрузка фото…';
+      host.textContent = 'Загрузка файла…';
 
       try {
         const item = await operation(
@@ -185,31 +222,31 @@
         }
 
         if (!item || !item.blob) {
-          host.textContent = 'Фото не найдено на устройстве.';
+          host.textContent = 'Файл не найден на устройстве.';
           continue;
         }
 
         const url = URL.createObjectURL(item.blob);
         urls.add(url);
 
-        const photo = document.createElement('img');
-        photo.src = url;
-        photo.alt = 'Фото дневника';
-        photo.loading = 'lazy';
-
-        photo.style.cssText =
-          'display:block;width:100%;max-height:400px;object-fit:contain;border-radius:12px;margin:10px 0;';
+        const node = mediaElement(item.blob, url);
 
         const download = document.createElement('a');
         download.href = url;
-        download.download = item.name || 'photo';
-        download.textContent = 'Скачать фото';
+        download.download = item.name || 'media';
+
+        download.textContent = item.blob.type.startsWith('video/')
+          ? 'Скачать видео'
+          : 'Скачать фото';
+
         download.style.color = 'inherit';
 
-        host.replaceChildren(photo, download);
+        host.replaceChildren(node, download);
 
       } catch (error) {
-        host.textContent = 'Не удалось открыть фото.';
+        if (version === renderVersion && host.isConnected) {
+          host.textContent = 'Не удалось открыть файл.';
+        }
       }
     }
   }
