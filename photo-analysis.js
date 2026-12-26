@@ -261,7 +261,24 @@
       }).catch(() => {});
     }
   }
+window.ZerkaloPhotoAnalysis = {
+  getDescription: async id => {
+    if (document.getElementById('diaryAccess')?.checked !== true) {
+      return '';
+    }
 
+    try {
+      const item = await record(id);
+
+      return typeof item?.analysis === 'string'
+        ? item.analysis
+        : '';
+
+    } catch (_) {
+      return '';
+    }
+  }
+};
   new MutationObserver(mount).observe(list, {
     childList: true,
     subtree: true
