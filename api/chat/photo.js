@@ -1,5 +1,6 @@
 
 const { createHash, createHmac, timingSafeEqual } = require('node:crypto');
+const { reservePilotCall } = require('../../lib/pilot-quota.cjs');
 
 const hash = s => createHash('sha256').update(String(s)).digest();
 const equal = (a, b) => timingSafeEqual(hash(a), hash(b));
@@ -14,7 +15,7 @@ module.exports = async function (req, res) {
   }
 
   const key = process.env.OPENAI_API_KEY;
-  const code = process.env.ZERKALO_ACCESS_CODE;
+  const code = process.env.ZERKALO_PILOT_ACCESS_CODE;
 
   if (!key || !code || code.length < 20) {
     return res.status(503).json({
@@ -23,11 +24,11 @@ module.exports = async function (req, res) {
   }
 
   const sign = t => createHmac('sha256', code)
-    .update('zerkalo-session-v1:' + t)
+    .update('zerkalo-pilot-session-v1:' + t)
     .digest('hex');
 
   const session = String(req.headers.cookie || '')
-    .match(/(?:^|;\s*)zerkalo_session=(\d{13})\.([a-f0-9]{64})(?:;|$)/);
+    .match(/(?:^|;\s*)zerkalo_pilot_session=(\d{13})\.([a-f0-9]{64})(?:;|$)/);
 
   if (!(session &&
         Number(session[1]) > Date.now() &&
@@ -45,7 +46,7 @@ module.exports = async function (req, res) {
 
     res.setHeader(
       'Set-Cookie',
-      `zerkalo_session=${t}.${sign(t)}; HttpOnly; Secure; SameSite=Strict; Path=/api/chat; Max-Age=2592000`
+      `zerkalo_pilot_session=${t}.${sign(t)}; HttpOnly; Secure; SameSite=Strict; Path=/api/chat; Max-Age=2592000`
     );
   }
 
@@ -76,6 +77,8 @@ module.exports = async function (req, res) {
     });
   }
 
+  const permit = await reservePilotCall();
+  if (!permit.ok) return res.status(permit.status).json({error:permit.error});
   try {
     const response = await fetch('https://api.openai.com/v1/responses', {
       method: 'POST',

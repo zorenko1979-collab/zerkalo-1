@@ -2,6 +2,8 @@
 
 import { createHash, timingSafeEqual, createHmac } from "node:crypto";
 import { experienceProfiles } from "../lib/experience.js";
+import pilotQuota from "../lib/pilot-quota.cjs";
+const { reservePilotCall } = pilotQuota;
 const digest = value =>
   createHash("sha256").update(value).digest();
 
@@ -21,7 +23,7 @@ export default async function handler(req, res) {
   }
 
   const key = process.env.OPENAI_API_KEY;
-  const accessCode = process.env.ZERKALO_ACCESS_CODE;
+  const accessCode = process.env.ZERKALO_PILOT_ACCESS_CODE;
 
   if (!key || !accessCode || accessCode.length < 20) {
     return res.status(503).json({ error: "Сервер не настроен" });
@@ -31,11 +33,11 @@ export default async function handler(req, res) {
 
 const sign = expires =>
   createHmac("sha256", accessCode)
-    .update("zerkalo-session-v1:" + expires)
+    .update("zerkalo-pilot-session-v1:" + expires)
     .digest("hex");
 
 const session = (req.headers.cookie || "").match(
-  /(?:^|;\s*)zerkalo_session=(\d{13})\.([a-f0-9]{64})(?:;|$)/
+  /(?:^|;\s*)zerkalo_pilot_session=(\d{13})\.([a-f0-9]{64})(?:;|$)/
 );
 
 const sessionOK =
@@ -55,7 +57,7 @@ if (!sessionOK) {
 
   res.setHeader(
     "Set-Cookie",
-    `zerkalo_session=${expires}.${sign(expires)}; HttpOnly; Secure; SameSite=Strict; Path=/api/chat; Max-Age=2592000`
+    `zerkalo_pilot_session=${expires}.${sign(expires)}; HttpOnly; Secure; SameSite=Strict; Path=/api/chat; Max-Age=2592000`
   );
 }
   
@@ -153,6 +155,11 @@ context.push({
     content: message.trim()
   });
 
+  if (JSON.stringify(req.body || {}).length > 140000) {
+    return res.status(413).json({error:"Слишком большой запрос. Уменьши объём подключённых профилей."});
+  }
+  const permit = await reservePilotCall();
+  if (!permit.ok) return res.status(permit.status).json({error:permit.error});
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
@@ -245,6 +252,8 @@ let experience = null;
 
 if (collectExperience === true) {
   try {
+    const memoryPermit = await reservePilotCall();
+    if (!memoryPermit.ok) throw new Error('pilot_quota');
     const r = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
