@@ -213,7 +213,22 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
 
 #zkWelcome{opacity:1;transition:opacity .42s ease;isolation:isolate}
 #zkWelcome::backdrop{transition:background .42s ease}
-#zkWelcome[open] .zk-welcome-content{animation:zkWelcomeIn 1.45s cubic-bezier(.2,.65,.3,1) both}
+#zkWelcome .zk-launch-logo{
+  position:fixed;inset:0;z-index:2;display:grid;place-items:center;
+  background:#f7f4ed;pointer-events:none;
+}
+#zkWelcome .zk-launch-logo img{
+  width:min(90vw,72vh,560px);width:min(90vw,72dvh,560px);
+  height:auto;aspect-ratio:1;object-fit:contain;border-radius:50%;
+}
+#zkWelcome[data-launching]{overflow:hidden}
+#zkWelcome[open] .zk-launch-logo{animation:zkLaunchPhase 3.6s ease-in-out both}
+#zkWelcome[open] .zk-launch-logo img{animation:zkLogoGrow 3.6s ease-in-out both}
+@keyframes zkLaunchPhase{
+  0%{opacity:0} 30%,65%{opacity:1} 100%{opacity:0;visibility:hidden}
+}
+@keyframes zkLogoGrow{from{transform:scale(.94)}to{transform:scale(1)}}
+#zkWelcome[open] .zk-welcome-content{animation:zkWelcomeIn 1.8s cubic-bezier(.2,.65,.3,1) 2.35s both}
 @keyframes zkWelcomeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 #zkWelcome[data-closing]{opacity:0;pointer-events:none}
 #zkWelcome[data-closing]::backdrop{background:transparent}
@@ -222,11 +237,13 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
 @media(prefers-reduced-motion:reduce){
   #zkWelcome,#zkWelcome::backdrop{transition:none}
   #zkWelcome[open] .zk-welcome-content{animation:none}
+  #zkWelcome[open] .zk-launch-logo{display:none}
 }
 </style>
 </head>
 <body>
 <dialog id="zkWelcome" aria-labelledby="zkWelcomeTitle" aria-describedby="zkWelcomeIntro">
+  <div class="zk-launch-logo" aria-hidden="true"><img src="icons/zerkalo-logo.webp" alt="" width="560" height="560"></div>
   <div class="zk-welcome-content">
     <div class="zk-welcome-brand"><img src="icons/zerkalo-logo.webp" alt="" width="50" height="50">ЗЕРКАЛО</div>
     <h1 id="zkWelcomeTitle" tabindex="-1" autofocus>Познай себя</h1>
@@ -235,7 +252,7 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
     <ul>
       <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M3 7h4M3 12h4M3 17h4m10-9-5 5-1 3 3-1 5-5"/></svg><div><strong>Дневник</strong><span>Сохраняй важные моменты жизни.</span></div></li>
       <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10a6 6 0 0 1-6 6H8l-4 3v-5a6 6 0 0 1-1-4 6 6 0 0 1 6-6h4a6 6 0 0 1 6 6Z"/><path d="M17 8h1a4 4 0 0 1 3 7v4l-3-2h-3"/></svg><div><strong>Собеседник</strong><span>Размышляй и говори о том, что важно.</span></div></li>
-      <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1.5"/><rect x="2" y="17" width="6" height="5" rx="1.5"/><rect x="16" y="17" width="6" height="5" rx="1.5"/><path d="M12 7v5M5 17v-5h14v5"/></svg><div><strong>Закономерности</strong><span>Увидь связи в своей жизни.</span></div></li>
+      <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1.5"/><rect x="2" y="17" width="6" height="5" rx="1.5"/><rect x="16" y="17" width="6" height="5" rx="1.5"/><path d="M12 7v5M5 17v-5h14v5"/></svg><div><strong>Закономерности</strong><span>Замечай то, что раньше ускользало от внимания.</span></div></li>
     </ul>
     <p class="zk-welcome-note">Дневник хранится на твоём устройстве. При обращении к ИИ необходимые сообщения и выбранные данные передаются в OpenAI для обработки.</p>
     <button id="zkWelcomeStart" type="button">Начать</button>
@@ -248,17 +265,22 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
   const start=document.getElementById('zkWelcomeStart');
   let cue=null,closing=false;
   try{
-    cue=new Audio('/sounds/zerkalo-meditation.mp3?v=1');
+    cue=new Audio('/sounds/zerkalo-signature.mp3?v=1');
     cue.preload='auto';
     cue.volume=1;
   }catch(_){}
   dialog.addEventListener('cancel',event=>event.preventDefault());
-  if(document.readyState==='loading'){
-    start.disabled=true;
-    document.addEventListener('DOMContentLoaded',()=>{start.disabled=false;},{once:true});
+  const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+  let documentReady=document.readyState!=='loading',contentReady=reduce;
+  const enable=()=>{start.disabled=!(documentReady&&contentReady)||closing;};
+  if(!documentReady)document.addEventListener('DOMContentLoaded',()=>{documentReady=true;enable();},{once:true});
+  if(!contentReady){
+    dialog.setAttribute('data-launching','');
+    setTimeout(()=>{contentReady=true;dialog.removeAttribute('data-launching');enable();},4150);
   }
+  enable();
   start.addEventListener('click',()=>{
-    if(closing)return;
+    if(closing||!documentReady||!contentReady)return;
     closing=true;
     start.disabled=true;
     // If the sound did not begin while the welcome was visible, do not replay it on entry.
@@ -269,7 +291,6 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
       else dialog.removeAttribute('open');
       dialog.removeAttribute('data-closing');
     };
-    const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if(reduce)finish();
     else setTimeout(finish,440);
   });
