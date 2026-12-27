@@ -759,6 +759,12 @@ $('chatsend').onclick=async()=>{
     const memorySnapshot = collecting ? myExperience
       .filter(item => item && typeof item.note === 'string' && item.note.trim())
       .slice(-30) : [];
+    let data;
+    const analysis = window.ZerkaloDiaryAnalysis;
+    const selectedPeriods = analysis?.parse(message);
+    if (selectedPeriods) {
+      data = {reply: await analysis.analyseChat(message, entries, selectedPeriods)};
+    } else {
     const diarySnapshot = [];
 
 if ($('diaryAccess')?.checked === true) {
@@ -827,7 +833,7 @@ if (response.status === 401) {
   response = await sendRequest(code);
 }
 
-    const data=await response.json().catch(()=>null);
+    data=await response.json().catch(()=>null);
 
     if(!response.ok){
       throw new Error(data?.error||'Ошибка сервера: '+response.status);
@@ -837,6 +843,7 @@ if (response.status === 401) {
       throw new Error('Ответ не получен');
     }
 
+    }
     const reply=data.reply;
     if (collecting && $('collectExperience').checked && data.experience) {
       applyMemoryOperation(data.experience, memorySnapshot);
@@ -1653,7 +1660,7 @@ scrollChat();
   <script src="voice.js?v=2.23"></script>
   <script src="minimal-ui.js?v=journal-1"></script>
   <script src="diary-voice.js?v=journal-1"></script>
-  <script src="patterns-ui.js?v=1"></script>
+  <script src="patterns-ui.js?v=2"></script>
   <script src="diary-media.js?v=journal-1"></script>
   <script src="photo-analysis.js?v=2"></script>
 </body>

@@ -1,236 +1,262 @@
 (() => {
+  const MAX_ENTRIES = 200;
+  const MAX_TEXT = 60000;
+  const validTime = t => Number.isFinite(Number(t)) &&
+    Math.abs(Number(t)) <= 8640000000000000;
+
+  function shift(date, unit, count) {
+    const d = new Date(date);
+    if (unit === 'month') {
+      const day = d.getDate();
+      d.setDate(1);
+      d.setMonth(d.getMonth() + count);
+      const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      d.setDate(Math.min(day, last));
+    } else {
+      d.setDate(d.getDate() + count);
+    }
+    return d;
+  }
+
+  function range(unit, count, compare = false, now = new Date()) {
+    const end = new Date(now);
+    end.setHours(0,0,0,0);
+    end.setDate(end.getDate()+1);
+    if (unit === 'all') return [{start:null,end:+end}];
+    const start = shift(end, unit, -count);
+    const periods = [{start:+start,end:+end}];
+    if (compare) periods.push({start:+shift(start, unit, -count),end:+start});
+    return periods;
+  }
+
+  function parse(message, now = new Date()) {
+    const q = message.toLowerCase().replace(/ё/g,'е');
+    const compare = /сравн|сопостав|(?:что|как) (?:изменил|поменял)|разниц/.test(q);
+    if (!compare && !/закономерност|анализ|повторя|динамик/.test(q)) return null;
+    if (/за\s+(?:все\s+время|весь\s+период)|все\s+записи/.test(q)) {
+      return compare ? null : range('all',1,false,now);
+    }
+    const m = q.match(/(?:последн[а-я]*|прошедш[а-я]*|за)\s+(?:(\d{1,3}|один|одну|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|двенадцать)\s+)?(день|дня|дней|недел[а-я]*|месяц[а-я]*)/);
+    if (!m) return null;
+    // If the request names multiple explicit ranges, do not silently choose one.
+    if (/(?:с|и|против)\s+(?:последн[а-я]*|предыдущ[а-я]*|прошл[а-я]*)?\s*\d+\s+(?:дн[а-я]*|недел[а-я]*|месяц[а-я]*)/.test(q.slice(m.index+m[0].length))) return null;
+    const words = {один:1,одну:1,два:2,две:2,три:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10,двенадцать:12};
+    let count = m[1] ? (words[m[1]] || Number(m[1])) : 1;
+    const unit = m[2].startsWith('месяц') ? 'month' : 'day';
+    if (m[2].startsWith('недел')) count *= 7;
+    if (!Number.isInteger(count) || count < 1 || count > (unit === 'month' ? 12 : 366)) return null;
+    return range(unit,count,compare,now);
+  }
+
+  const indexOfPeriod = (t, periods) => periods.findIndex(p =>
+    (p.start === null || Number(t) >= p.start) && Number(t) < p.end);
+  const prettyDate = t => new Date(t).toLocaleDateString('ru-RU');
+  const periodLabel = p => p.start === null ? 'Все записи' :
+    prettyDate(p.start) + ' — ' + prettyDate(p.end-1);
+  const counts = (notes, periods) => periods.map((p,i) =>
+    notes.filter(e => indexOfPeriod(e.t,periods) === i).length);
+  const summary = (notes, periods) => counts(notes,periods).map((n,i) =>
+    (periods.length === 2 ? (i ? 'Предыдущий: ' : 'Текущий: ') : '') +
+    periodLabel(periods[i]) + ' · записей: ' + n).join('\n');
+
+  function issue(notes, periods) {
+    if (notes.length > MAX_ENTRIES || notes.reduce((n,e)=>n+e.text.length,0)>MAX_TEXT)
+      return 'Слишком много записей или текста. Выбери меньший период.';
+    const n = counts(notes,periods);
+    if (periods.length === 2 && n.some(x=>x<2))
+      return 'Для сравнения нужно хотя бы две записи в каждом периоде.\n' + summary(notes,periods);
+    if (notes.length < 3)
+      return 'Пока мало данных: ' + notes.length + ' записей. Нужно хотя бы три.\n' + summary(notes,periods);
+    return '';
+  }
+
+  async function snapshot(entries, periods, includeDescriptions, canRead) {
+    const selected = entries.filter(e => e && validTime(e.t) &&
+      Number(e.t) <= Date.now() &&
+      indexOfPeriod(e.t,periods) >= 0 &&
+      ((typeof e.text === 'string' && e.text.trim()) || (includeDescriptions && e.photoId)));
+    if (selected.length > MAX_ENTRIES)
+      throw new Error('В выбранных периодах больше 200 записей. Выбери меньший период.');
+    const notes = [];
+    for (const e of selected) {
+      if (!canRead()) throw new Error('Доступ к дневнику отключён.');
+      let text = typeof e.text === 'string' ? e.text.trim() : '';
+      if (includeDescriptions && e.photoId) {
+        const description = await window.ZerkaloPhotoAnalysis?.getDescription(e.photoId);
+        if (typeof description === 'string' && description.trim()) {
+          text += (text ? '\n' : '') + '[Сохранённое описание фото от ИИ, может ошибаться]: ' + description.trim();
+        }
+      }
+      if (text) notes.push({t:Number(e.t),text});
+    }
+    if (!canRead()) throw new Error('Доступ к дневнику отключён.');
+    return notes.sort((a,b)=>a.t-b.t);
+  }
+
+  const allowed = () => document.getElementById('diaryAccess')?.checked === true;
+
+  async function request(notes, periods, question = '', canSend = () => true) {
+    const body = JSON.stringify({
+      entries:notes, consent:true, periods, question:question.slice(0,1500),
+      timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone
+    });
+    const send = code => {
+      if (!canSend()) throw new Error('Доступ к дневнику отключён.');
+      return fetch('/api/chat/patterns',{
+        method:'POST',credentials:'same-origin',cache:'no-store',
+        headers:{'Content-Type':'application/json',...(code?{'X-Zerkalo-Access-Code':code}:{})},body
+      });
+    };
+    let response = await send('');
+    if (response.status === 401) {
+      const code = (prompt('Введи код доступа ЗЕРКАЛА') || '').trim();
+      if (!code) return null;
+      response = await send(code);
+    }
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok) throw new Error(data.error || 'Сервер не ответил');
+    if (!Array.isArray(data.patterns)) throw new Error('Некорректный ответ сервера');
+    if (!canSend()) throw new Error('Доступ к дневнику отключён.');
+    return data;
+  }
+
+  async function analyseChat(message, entries, periods) {
+    if (!allowed()) return 'Для анализа дневника в разговоре включи «Доступ ИИ к дневнику и медиа» в настройках. Можно также запустить анализ отдельно во вкладке «Закономерности».';
+    const notes = await snapshot(entries,periods,true,allowed);
+    const problem = issue(notes,periods);
+    if (problem) return problem;
+    const data = await request(notes,periods,message,allowed);
+    if (!data) return 'Анализ отменён.';
+    if (!data.patterns.length)
+      return summary(notes,periods) + '\n\nПо этим записям надёжных ' +
+        (periods.length === 2 ? 'различий между периодами' : 'закономерностей') + ' пока не найдено.';
+    return summary(notes,periods) + '\n\n' + data.patterns.map(p =>
+      p.observation + '\n' +
+      'Основания: ' + p.evidence.slice(0,3).map(e=>{ const quote=String(e.text||'').replace(/\s+/g,' ').trim(); return prettyDate(e.date)+(quote?' — «'+quote.slice(0,110)+(quote.length>110?'…':'')+'»':''); }).join('; ') +
+      (p.uncertainty?'\nОграничение: '+p.uncertainty:'')
+    ).join('\n\n');
+  }
+
+  window.ZerkaloDiaryAnalysis = Object.freeze({parse,range,summary,issue,indexOfPeriod,analyseChat});
+
   const button = document.getElementById('patterns');
   const result = document.getElementById('result');
-
-  if (!button || !result ||
-      document.getElementById('pattern-period')) return;
-
-  const el = (tag, value, cls) => {
-    const node = document.createElement(tag);
-    if (value) node.textContent = value;
-    if (cls) node.className = cls;
+  if (!button || !result || document.getElementById('pattern-period')) return;
+  const el = (tag,value,cls) => {
+    const node=document.createElement(tag);
+    if(value) node.textContent=value;
+    if(cls) node.className=cls;
     return node;
   };
 
-  let panel = button.parentElement;
-
-  while (panel && !panel.contains(result)) {
-    panel = panel.parentElement;
-  }
-
-  if (panel && panel !== document.body &&
-      panel !== document.documentElement) {
-    for (const node of panel.querySelectorAll('p,div')) {
-      if (node.textContent.trim().startsWith(
-        'Пока здесь работает прежний поиск'
-      ) && node.children.length === 0) {
-        node.remove();
-      }
-    }
-  }
-
-  const label = el('label', 'Период анализа');
-  label.htmlFor = 'pattern-period';
-  label.style.display = 'block';
-
-  const period = el('select');
-  period.id = 'pattern-period';
-
-  period.style.cssText =
-    'display:block;width:100%;margin:8px 0 12px;padding:12px;border:1px solid #59635d;border-radius:14px;background:#1a1c1f;color:#fff;font:inherit;';
-
-  for (const [value, title] of [
-    ['7', 'Последние 7 дней'],
-    ['30', 'Последние 30 дней'],
-    ['90', 'Последние 3 месяца'],
-    ['all', 'Все записи']
-  ]) {
-    const option = el('option', title);
-    option.value = value;
+  const label=el('label','Период анализа');
+  label.htmlFor='pattern-period';
+  label.style.display='block';
+  const period=el('select');
+  period.id='pattern-period';
+  period.style.cssText='display:block;width:100%;margin:8px 0 12px;padding:12px;border:1px solid #59635d;border-radius:14px;background:#1a1c1f;color:#fff;font:inherit;';
+  for(const [value,title] of [['7','Последние 7 дней'],['30','Последние 30 дней'],['90','Последние 3 месяца'],['all','Все записи']]){
+    const option=el('option',title);
+    option.value=value;
     period.append(option);
   }
-
-  period.value = '30';
-  button.before(label, period);
-
-  button.textContent = 'Найти закономерности';
-  button.onclick = null;
-
-  result.setAttribute('aria-live', 'polite');
+  period.value='30';
+  const compare=el('input');
+  compare.type='checkbox';
+  compare.id='pattern-compare';
+  const compareLabel=el('label');
+  compareLabel.htmlFor=compare.id;
+  compareLabel.style.cssText='display:flex;align-items:center;gap:8px;margin:0 0 12px;min-height:36px;cursor:pointer';
+  compareLabel.append(compare,el('span','Сравнить с предыдущим периодом'));
+  const rangeInfo=el('div','','small');
+  rangeInfo.style.cssText='white-space:pre-line;margin:0 0 10px';
+  const selectedPeriods=()=>period.value==='all'?range('all',1):
+    period.value==='90'?range('month',3,compare.checked):range('day',Number(period.value),compare.checked);
+  button.before(label,period,compareLabel,rangeInfo);
+  button.onclick=null;
+  result.setAttribute('aria-live','polite');
   result.replaceChildren();
 
-  function show(message) {
-    result.replaceChildren(
-      el('div', message, 'pattern')
-    );
+  function show(message){
+    const card=el('div',message,'pattern');
+    card.style.whiteSpace='pre-line';
+    result.replaceChildren(card);
   }
-
-  period.addEventListener('change', () => {
+  function refresh(){
+    if(period.value==='all') compare.checked=false;
+    compare.disabled=period.value==='all';
+    rangeInfo.textContent=selectedPeriods().map((p,i)=>
+      (compare.checked?(i?'Предыдущий: ':'Текущий: '):'')+periodLabel(p)).join('\n');
+    button.textContent=compare.checked?'Сравнить периоды':'Найти закономерности';
     result.replaceChildren();
-  });
+  }
+  period.addEventListener('change',refresh);
+  compare.addEventListener('change',refresh);
+  refresh();
 
-  async function analyse() {
+  async function analyse(){
     let entries;
-
-    try {
-      const raw = JSON.parse(
-        localStorage.getItem('zerkalo1_entries') || '[]'
-      );
-
-      if (!Array.isArray(raw)) throw new Error();
-
-      entries = raw.filter(e =>
-        e &&
-        typeof e.text === 'string' &&
-        e.text.trim() &&
-        Number.isFinite(Number(e.t))
-      );
-
-    } catch (_) {
+    try{
+      entries=JSON.parse(localStorage.getItem('zerkalo1_entries')||'[]');
+      if(!Array.isArray(entries)) throw new Error();
+    }catch(_){
       show('Не удалось прочитать дневник. Записи не изменены.');
       return;
     }
-
-    if (period.value !== 'all') {
-      const since =
-        Date.now() - Number(period.value) * 86400000;
-
-      entries = entries.filter(e => Number(e.t) >= since);
-    }
-
-    if (entries.length < 3) {
-      show('Пока мало данных: ' + entries.length +
-           ' записей. Нужно хотя бы три.');
-      return;
-    }
-
-    if (entries.length > 200 ||
-        entries.reduce((n, e) => n + e.text.length, 0) > 60000) {
-      show('Слишком много записей. Выбери меньший период.');
-      return;
-    }
-
-    if (!confirm(
-      'Передать выбранные записи (' + entries.length +
-      ') в OpenAI для анализа? Дневник останется без изменений. Запрос использует платный API.'
-    )) return;
-
-    button.disabled = true;
-    period.disabled = true;
-
-    show('ЗЕРКАЛО ищет связи между записями…');
-
-    const body = JSON.stringify({
-      entries: entries.map(e => ({
-        t: e.t,
-        text: e.text
-      })),
-      consent: true
-    });
-
-    const request = code => fetch('/api/chat/patterns', {
-      method: 'POST',
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(code ? {
-          'X-Zerkalo-Access-Code': code
-        } : {})
-      },
-      body
-    });
-
-    try {
-      let response = await request('');
-
-      if (response.status === 401) {
-        const code = (
-          prompt('Введи код доступа ЗЕРКАЛА') || ''
-        ).trim();
-
-        if (!code) {
-          show('Анализ отменён.');
-          return;
-        }
-
-        response = await request(code);
+    const periods=selectedPeriods();
+    const accepted=allowed();
+    const canSend=()=>!accepted||allowed();
+    button.disabled=true;
+    period.disabled=true;
+    compare.disabled=true;
+    try{
+      show('ЗЕРКАЛО подготавливает записи…');
+      const notes=await snapshot(entries,periods,accepted,canSend);
+      const problem=issue(notes,periods);
+      if(problem){show(problem);return;}
+      if(!accepted&&!confirm('Передать выбранные текстовые записи ('+notes.length+') в OpenAI для анализа? Дневник останется без изменений. Запрос использует платный API.')){
+        show('Анализ отменён.');return;
       }
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Сервер не ответил');
-      }
-
-      if (!Array.isArray(data.patterns)) {
-        throw new Error('Некорректный ответ сервера');
-      }
-
-      if (!data.patterns.length) {
-        show('По выбранным записям надёжных закономерностей пока не найдено.');
+      show(compare.checked?'ЗЕРКАЛО сравнивает периоды…':'ЗЕРКАЛО ищет связи между записями…');
+      const data=await request(notes,periods,'',canSend);
+      if(!data){show('Анализ отменён.');return;}
+      const info=el('div',summary(notes,periods),'small');
+      info.style.whiteSpace='pre-line';
+      result.replaceChildren(info);
+      if(!data.patterns.length){
+        result.append(el('div','По выбранным записям надёжных '+(compare.checked?'различий между периодами':'закономерностей')+' пока не найдено.','pattern'));
         return;
       }
-
-      result.replaceChildren(
-        el('div', 'Проанализировано записей: ' +
-           data.count, 'small')
-      );
-
-      for (const pattern of data.patterns) {
-        const card = el('div', '', 'pattern');
-
-        card.append(
-          el('b', pattern.observation)
-        );
-
-        const details = el('details');
-        details.style.marginTop = '10px';
-
-        details.append(el('summary', 'Исходные записи'));
-
-        for (const entry of pattern.evidence) {
-          const source = el('div', '', 'card');
-
-          source.append(
-            el('div',
-              new Date(entry.date).toLocaleString('ru-RU'),
-              'date')
-          );
-
-          const quote = el('div', entry.text);
-          quote.style.whiteSpace = 'pre-wrap';
-
+      for(const pattern of data.patterns){
+        const card=el('div','','pattern');
+        card.append(el('b',pattern.observation));
+        const details=el('details');
+        details.style.marginTop='10px';
+        details.append(el('summary','Исходные записи'));
+        for(const entry of pattern.evidence){
+          const source=el('div','','card');
+          const group=periods.length===2?(indexOfPeriod(Date.parse(entry.date),periods)===1?'Предыдущий · ':'Текущий · '):'';
+          source.append(el('div',group+new Date(entry.date).toLocaleString('ru-RU'),'date'));
+          const quote=el('div',entry.text);
+          quote.style.whiteSpace='pre-wrap';
           source.append(quote);
           details.append(source);
         }
-
         card.append(details);
-
-        if (pattern.uncertainty) {
-          card.append(
-            el('p', pattern.uncertainty, 'small')
-          );
-        }
-
+        if(pattern.uncertainty) card.append(el('p',pattern.uncertainty,'small'));
         result.append(card);
       }
-
-    } catch (error) {
-      show('Не удалось выполнить анализ: ' + error.message);
-
-    } finally {
-      button.disabled = false;
-      period.disabled = false;
+    }catch(error){
+      show('Не удалось выполнить анализ: '+error.message);
+    }finally{
+      button.disabled=false;
+      period.disabled=false;
+      compare.disabled=period.value==='all';
     }
   }
-
-  button.addEventListener('click', event => {
+  button.addEventListener('click',event=>{
     event.preventDefault();
     event.stopImmediatePropagation();
-
-    if (event.isTrusted && !button.disabled) {
-      analyse();
-    }
-  }, true);
+    if(event.isTrusted&&!button.disabled) analyse();
+  },true);
 })();
