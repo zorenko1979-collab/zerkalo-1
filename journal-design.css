@@ -110,8 +110,18 @@ body[data-design-theme="wallpaper"].no-frame #stage .bubble{background:transpare
 #minimalPatterns #result textarea{width:100%;background:var(--zk-panel);color:var(--zk-ink);border:1px solid var(--zk-line);font:inherit}
 #paneRecords>.row:empty{display:none}
 body[data-design-theme] #sheet{background:var(--zk-panel);color:var(--zk-ink);border-color:var(--zk-line)}
-body[data-design-theme] #sheet button:not(.swatches button):not(.thumbs button),body[data-design-theme] #sheet select,body[data-design-theme] #sheet input[type=file],body[data-design-theme] #sheet textarea{background:var(--zk-soft);color:var(--zk-ink);border-color:var(--zk-line)}
+body[data-design-theme] #sheet button:where(:not(.swatches button):not(.thumbs button)),body[data-design-theme] #sheet select,body[data-design-theme] #sheet input[type=file],body[data-design-theme] #sheet textarea{background:var(--zk-soft);color:var(--zk-ink);border-color:var(--zk-line)}
 body[data-design-theme] #sheet .sheet-tabs button.active,body[data-design-theme] #sheet .seg button.on{background:var(--zk-accent);color:var(--zk-on);border-color:var(--zk-accent)}
+/* Selection stays visible; the generic themed button rule must not override it. */
+body[data-design-theme] #sheet .swatches button.on{outline:2px solid var(--zk-accent);outline-offset:3px}
+body[data-design-theme] #sheet .thumbs button.on{border-color:var(--zk-accent);outline:2px solid var(--zk-accent);outline-offset:2px}
+body[data-design-theme] #sheet button:focus-visible,body[data-design-theme] #minimalNav button:focus-visible{outline:2px solid var(--zk-accent);outline-offset:2px}
+body[data-design-theme] #sheet button:active:not(:disabled),
+body[data-design-theme] #app button:active:not(:disabled){filter:brightness(.86);transform:scale(.98)}
+@media(prefers-reduced-motion:reduce){
+  body[data-design-theme] #sheet button:active:not(:disabled),
+  body[data-design-theme] #app button:active:not(:disabled){transform:none}
+}
 body[data-design-theme] #sheet label,body[data-design-theme] #sheet .note,body[data-design-theme] #sheet .status{color:var(--zk-muted)}
 body[data-design-theme] #sheet .card{background:var(--zk-soft);color:var(--zk-ink);border-color:var(--zk-line)}
 body[data-design-theme="wallpaper"] .journal-heading,body[data-design-theme="wallpaper"] #entries,body[data-design-theme="wallpaper"] #minimalPatternBox{background:var(--zk-panel);border-radius:12px;padding-left:12px;padding-right:12px}

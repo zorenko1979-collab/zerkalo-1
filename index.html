@@ -153,7 +153,7 @@ body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
 #memoryStatus{flex:none;margin:2px 0;padding:2px 6px;min-height:0;color:#fff;text-shadow:0 1px 4px #000,0 0 8px #000;font-size:12px}
 #memoryStatus:empty{display:none}
 </style>
-<link rel="stylesheet" href="journal-design.css?v=3">
+<link rel="stylesheet" href="journal-design.css?v=4">
 <script src="chat-archive.js?v=1"></script>
 <style>
 #chatlog{overflow-anchor:none}
@@ -236,9 +236,9 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Меню">
   <div class="sheet-head">
     <div class="sheet-tabs" role="tablist">
-      <button type="button" data-pane="paneLook" class="active">Оформление</button>
-      <button type="button" data-pane="paneSettings">Настройки</button>
-      <button type="button" data-pane="paneRecords">Записи</button>
+      <button type="button" data-pane="paneLook" class="active" role="tab" aria-selected="true">Оформление</button>
+      <button type="button" data-pane="paneSettings" role="tab" aria-selected="false">Настройки</button>
+      <button type="button" data-pane="paneRecords" role="tab" aria-selected="false">Записи</button>
     </div>
     <button id="sheetClose" class="icon-btn" type="button" aria-label="Закрыть">
       <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -1528,7 +1528,11 @@ swatches($('bgColors'),BG_COLORS,'bgColor',()=>{$('mirrorMsg').textContent='';ui
 swatches($('textColors'),TEXT_COLORS,'textColor',()=>{ui.designTextCustom=true;saveUi();applyText();});
 
 function mark(box,attr,val){
-  box.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset[attr]===val));
+  box.querySelectorAll('button').forEach(b=>{
+    const selected=b.dataset[attr]===val;
+    b.classList.toggle('on',selected);
+    b.setAttribute('aria-pressed',String(selected));
+  });
 }
 function syncControls(){
   mark($('designThemeSeg'),'theme',document.body.dataset.designTheme||'light');
@@ -1645,7 +1649,11 @@ function closeSheet(){
 }
 function showPane(id){
   document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('active',p.id===id));
-  document.querySelectorAll('.sheet-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.pane===id));
+  document.querySelectorAll('.sheet-tabs button').forEach(b=>{
+    const active=b.dataset.pane===id;
+    b.classList.toggle('active',active);
+    b.setAttribute('aria-selected',String(active));
+  });
 }
 document.querySelector('.sheet-tabs').onclick=e=>{const b=e.target.closest('button');if(b)showPane(b.dataset.pane);};
 $('menuBtn').onclick=()=>document.body.classList.contains('sheet-open')?closeSheet():openSheet();
