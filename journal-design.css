@@ -1,0 +1,120 @@
+/* ЗЕРКАЛО — новый интерфейс. Независим от данных дневника и API. */
+body[data-design-theme]{
+  --zk-bg:#f7f4ed;--zk-ink:#252d29;--zk-muted:#67655c;
+  --zk-line:#dcd7cb;--zk-accent:#344c40;--zk-on:#fffaf0;
+  --zk-gold:#986040;--zk-soft:#ebe8df;--zk-panel:#f7f4ed;
+  --zk-content:var(--chat-color,var(--zk-ink));
+  background:var(--zk-bg);color:var(--zk-ink);
+}
+body[data-design-theme="dark"]{
+  --zk-bg:#202421;--zk-ink:#f0eade;--zk-muted:#b8b5a7;
+  --zk-line:#41473f;--zk-accent:#cad9be;--zk-on:#1d2a21;
+  --zk-gold:#dca37d;--zk-soft:#303730;--zk-panel:#202421;
+  color-scheme:dark;
+}
+body[data-design-theme="wallpaper"]{
+  --zk-bg:transparent;--zk-ink:#f4f1e8;--zk-muted:#d3d9ce;
+  --zk-line:#ffffff32;--zk-accent:#dce8d6;--zk-on:#1c2b22;
+  --zk-gold:#f3c39a;--zk-soft:rgba(20,28,24,.76);
+  --zk-panel:rgba(23,30,26,.94);color-scheme:dark;
+}
+body[data-design-theme="light"]{color-scheme:light}
+body[data-design-theme="light"] #bg,body[data-design-theme="dark"] #bg{display:none}
+body[data-design-theme="wallpaper"] #bgShade{background:#08110c70}
+body[data-design-theme] #app{
+  background:var(--zk-bg);padding:var(--safe-t) clamp(12px,4vw,24px) 0;
+  color:var(--zk-ink);
+}
+#minimalHead,#minimalNav,.minimalPage,#journalChatHead{width:100%;max-width:640px;margin:0 auto}
+#minimalHead{display:flex;align-items:center;justify-content:space-between;flex:none;min-height:65px;padding:8px 4px;border-bottom:1px solid var(--zk-line);gap:12px}
+#minimalHead .brand{display:flex;align-items:center;gap:11px;text-align:left;padding:0;color:var(--zk-ink);text-shadow:none;letter-spacing:2.6px;font-size:13px;flex:1}
+#minimalHead .brand img{border-radius:50%;width:38px;height:38px;object-fit:cover}
+#minimalHead .brand strong{font-weight:600}
+body.hide-logo #minimalHead .brand{visibility:hidden}
+#minimalGear{border:0;background:transparent;color:var(--zk-ink);border-radius:50%;height:44px;width:44px;display:grid;place-items:center;flex:none;padding:0;cursor:pointer}
+#minimalGear svg{width:24px;height:24px}
+.minimalPage{display:none;flex:1;min-height:0;padding:16px 4px 10px;overflow:auto;overscroll-behavior:contain}
+body[data-minimal-tab="diary"] #minimalDiary{display:flex;flex-direction:column;overflow:hidden}
+body[data-minimal-tab="patterns"] #minimalPatterns{display:block}
+body:not([data-minimal-tab="chat"]) #stage,body:not([data-minimal-tab="chat"]) #composer,body:not([data-minimal-tab="chat"]) #voicebar,body:not([data-minimal-tab="chat"]) #journalChatHead{display:none!important}
+body:not([data-design-theme="wallpaper"]) #mirrorResume{display:none!important}
+.journal-heading{flex:none;padding:3px 0 12px}
+.journal-heading h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:-1.2px;font-size:clamp(30px,8vw,40px);line-height:1.1;margin:0;color:var(--zk-ink)}
+#journalDate{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--zk-gold);margin:0 0 7px}
+#journalChatHead{padding:16px 4px 10px}
+#minimalDiary #diaryTimeline{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--zk-line) transparent}
+#entries{padding:0 0 12px}
+#entries .diary-day{font-size:12px;font-weight:600;letter-spacing:.75px;text-transform:uppercase;margin:16px 0 7px;color:var(--zk-gold)}
+#entries .diary-day:first-child{margin-top:8px}
+#entries .diary-entry{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:12px;background:transparent;border:0;border-bottom:1px solid var(--zk-line);border-radius:0;padding:11px 0 15px;margin:0;font-size:var(--chat-font);line-height:1.6;color:var(--zk-content);overflow-wrap:anywhere}
+#entries .diary-time{font-size:12px;color:var(--zk-muted);padding-top:4px;margin:0;opacity:1}
+#entries .diary-content{min-width:0}
+#entries .diary-content a{font-size:13px;color:var(--zk-accent)}
+#entries .diary-empty{margin:16px 0;color:var(--zk-muted);font-size:15px;line-height:1.55}
+#minimalDiary button,#minimalPatterns button{color:var(--zk-ink);background:var(--zk-soft);border:1px solid var(--zk-line);border-radius:12px;min-height:44px;padding:9px 12px;font:inherit;cursor:pointer}
+#minimalDiary button:disabled,#minimalPatterns button:disabled{opacity:.5;cursor:wait}
+#entries [data-delete-entry]{border:0;background:transparent;padding:4px 0!important;color:var(--zk-muted);font-size:12px!important;min-height:35px}
+#diaryComposer{flex:none;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"input input input" "preview preview preview" "voice attach actions" "status status status";align-items:center;gap:4px;padding:10px;border:1px solid var(--zk-line);border-radius:18px;background:var(--zk-panel);max-height:60%;overflow:auto}
+#minimalDiary #input{grid-area:input;display:block!important;border:0;background:transparent;color:var(--zk-content);width:100%;height:64px;min-height:48px;max-height:136px;padding:3px 0;resize:vertical;font:inherit;font-size:max(16px,var(--chat-font));line-height:1.5;margin:0}
+#minimalDiary #input::placeholder,#composer textarea::placeholder{color:var(--zk-muted)}
+#minimalDiary #actions{grid-area:actions;display:flex!important;margin:0;gap:5px;align-items:center;justify-content:flex-end}
+#minimalDiary #save{background:var(--zk-accent);color:var(--zk-on);border:0;border-radius:100px;font-size:13px;padding:9px 13px;white-space:nowrap;min-height:42px}
+#minimalDiary #cancel{background:transparent;border:0;color:var(--zk-muted);padding:0;width:34px;min-height:42px;font-size:25px}
+#minimalDiary #voice{grid-area:voice}
+#minimalDiary #diaryAttach{grid-area:attach}
+#minimalDiary #diaryMediaBox{display:contents}
+#minimalDiary #diaryMediaPreview{grid-area:preview;min-width:0}
+#minimalDiary #diaryMediaPreview img,#minimalDiary #diaryMediaPreview video{max-height:115px!important;margin:3px 0!important}
+#minimalDiary #diaryMediaPreview button{min-height:36px;font-size:12px;padding:4px 8px}
+#minimalDiary #voice,#minimalDiary #diaryAttach{background:transparent;border:0;color:var(--zk-muted);font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:48px;min-height:46px;padding:2px 4px}
+#minimalDiary #voice::before,#minimalDiary #diaryAttach::before{content:"";width:22px;height:22px;background:var(--zk-accent);mask-size:contain;mask-position:center;mask-repeat:no-repeat;-webkit-mask-size:contain;-webkit-mask-position:center;-webkit-mask-repeat:no-repeat}
+#minimalDiary #voice::before{mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Crect x='9' y='2' width='6' height='13' rx='3'/%3E%3Cpath d='M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6'/%3E%3C/svg%3E");-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Crect x='9' y='2' width='6' height='13' rx='3'/%3E%3Cpath d='M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6'/%3E%3C/svg%3E")}
+#minimalDiary #voice[aria-pressed="true"]::before{background:#c85d53;mask-image:none;-webkit-mask-image:none;border-radius:4px;width:15px;height:15px}
+#minimalDiary #diaryAttach::before{mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='m8 13 6-6a3 3 0 1 1 4 4l-8 8a5 5 0 0 1-7-7l9-9a7 7 0 0 1 10 10l-8 8'/%3E%3C/svg%3E");-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='m8 13 6-6a3 3 0 1 1 4 4l-8 8a5 5 0 0 1-7-7l9-9a7 7 0 0 1 10 10l-8 8'/%3E%3C/svg%3E")}
+#minimalDiary #status{grid-area:status;margin:0;min-height:0;color:var(--zk-muted);font-size:12px;text-align:left}
+#minimalDiary #status:empty{display:none}
+#minimalNav{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--zk-line);padding:5px 0 calc(var(--safe-b) + 7px);background:var(--zk-bg);gap:0}
+#minimalNav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:54px;padding:4px 0;border:0;background:transparent;color:var(--zk-muted);font:inherit;font-size:clamp(10px,2.8vw,12px);cursor:pointer;white-space:nowrap}
+#minimalNav button svg{width:24px;height:24px}
+#minimalNav button::after{content:"";height:2px;width:15px;border-radius:4px}
+#minimalNav button[aria-current="page"]{color:var(--zk-accent);font-weight:650}
+#minimalNav button[aria-current="page"]::after{background:var(--zk-gold)}
+#composer #menuBtn,#composer #micBtn,#composer #kbdBtn,#composer .sep{display:none!important}
+#composer{background:var(--zk-panel);border:1px solid var(--zk-line);margin-bottom:10px;backdrop-filter:none;-webkit-backdrop-filter:none;max-width:640px}
+#composer textarea{color:var(--zk-content);font-size:max(16px,var(--chat-font))}
+#composer .icon-btn{color:var(--zk-ink)}
+#composer #chatsend{background:var(--zk-accent);color:var(--zk-on)}
+#stage .chatlog{gap:16px;padding:5px 4px 12px}
+#stage .bubble{box-shadow:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--zk-content);text-shadow:none;line-height:1.6}
+#stage .bubble.me{background:var(--zk-soft);border-radius:17px 17px 4px 17px}
+#stage .bubble.ai{background:transparent;max-width:100%;padding:7px 0;position:relative}
+#stage .bubble.ai::before{content:"ЗЕРКАЛО";display:block;letter-spacing:1.5px;color:var(--zk-gold);font-size:11px;margin:0 0 6px;font-weight:600}
+body.no-frame #stage .bubble{background:transparent;border:0}
+body[data-design-theme="wallpaper"] #stage .bubble.ai{background:var(--zk-panel);padding:11px 14px;border-radius:12px}
+body[data-design-theme="wallpaper"].no-frame #stage .bubble{background:transparent;text-shadow:0 1px 4px #000}
+#chatstatus,#memoryStatus{color:var(--zk-muted);text-shadow:none}
+#voicebar{background:var(--zk-panel)!important;border-color:var(--zk-line)!important;color:var(--zk-ink)!important;backdrop-filter:none!important}
+#voiceStop{background:var(--zk-soft);color:var(--zk-ink)}
+#voiceOrb{background:var(--zk-accent)}
+#minimalPatterns .journal-heading h1{font-size:clamp(27px,7.2vw,36px)}
+#minimalPatterns #pattern-period{background:var(--zk-panel)!important;color:var(--zk-ink)!important;border-color:var(--zk-line)!important;border-radius:12px!important}
+#minimalPatterns label{font-size:13px;color:var(--zk-muted)}
+#minimalPatterns #patterns{width:100%;background:var(--zk-accent);color:var(--zk-on);border:0;border-radius:100px;margin:5px 0 14px}
+#minimalPatterns #send{width:100%;border:0;background:transparent;color:var(--zk-accent);text-decoration:underline;margin-top:12px}
+#minimalPatterns .pattern{background:transparent;border:0;border-bottom:1px solid var(--zk-line);border-radius:0;padding:16px 0;margin:0;color:var(--zk-content);font-size:var(--chat-font);line-height:1.55}
+#minimalPatterns .pattern>b{font-family:Georgia,serif;font-weight:400;color:var(--zk-content);font-size:calc(var(--chat-font) + 4px);line-height:1.35}
+#minimalPatterns .pattern .card{background:var(--zk-soft);border-color:var(--zk-line);color:var(--zk-content);font-size:var(--chat-font)}
+#minimalPatterns summary{color:var(--zk-accent);font-size:14px}
+#minimalPatterns .small,#minimalPatternStatus{color:var(--zk-muted);opacity:1}
+#minimalPatternStatus:empty{display:none}
+#minimalPatterns #result textarea{width:100%;background:var(--zk-panel);color:var(--zk-ink);border:1px solid var(--zk-line);font:inherit}
+#paneRecords>.row:empty{display:none}
+body[data-design-theme] #sheet{background:var(--zk-panel);color:var(--zk-ink);border-color:var(--zk-line)}
+body[data-design-theme] #sheet button:not(.swatches button):not(.thumbs button),body[data-design-theme] #sheet select,body[data-design-theme] #sheet input[type=file],body[data-design-theme] #sheet textarea{background:var(--zk-soft);color:var(--zk-ink);border-color:var(--zk-line)}
+body[data-design-theme] #sheet .sheet-tabs button.active,body[data-design-theme] #sheet .seg button.on{background:var(--zk-accent);color:var(--zk-on);border-color:var(--zk-accent)}
+body[data-design-theme] #sheet label,body[data-design-theme] #sheet .note,body[data-design-theme] #sheet .status{color:var(--zk-muted)}
+body[data-design-theme] #sheet .card{background:var(--zk-soft);color:var(--zk-ink);border-color:var(--zk-line)}
+body[data-design-theme="wallpaper"] .journal-heading,body[data-design-theme="wallpaper"] #entries,body[data-design-theme="wallpaper"] #minimalPatternBox{background:var(--zk-panel);border-radius:12px;padding-left:12px;padding-right:12px}
+body[data-design-theme="wallpaper"] #minimalNav,body[data-design-theme="wallpaper"] #minimalHead{background:var(--zk-panel)}
+@media(max-width:350px){#diaryComposer{padding:7px;gap:3px}#minimalDiary #save{padding:9px 10px}#minimalDiary #voice,#minimalDiary #diaryAttach{min-width:42px}#minimalDiary #cancel{width:28px}#minimalHead{min-height:58px}#minimalNav button{font-size:10px}}
+@media(max-height:480px){#minimalHead{min-height:48px;padding:2px 4px}.journal-heading{padding-bottom:6px}#journalDate{display:none}.journal-heading h1{font-size:25px}#minimalNav button{min-height:42px;gap:0}#minimalNav button svg{width:19px;height:19px}#minimalDiary #input{height:48px}}

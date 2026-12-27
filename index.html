@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="ЗЕРКАЛО">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<title>ЗЕРКАЛО 1</title>
+<title>ЗЕРКАЛО — цифровой спутник жизни</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -152,6 +152,7 @@ body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
 #memoryStatus{flex:none;margin:2px 0;padding:2px 6px;min-height:0;color:#fff;text-shadow:0 1px 4px #000,0 0 8px #000;font-size:12px}
 #memoryStatus:empty{display:none}
 </style>
+<link rel="stylesheet" href="journal-design.css?v=1">
 </head>
 <body>
 <div id="bg" class="mode-image">
@@ -216,6 +217,12 @@ body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
 
     <!-- ===== Оформление (новое) ===== -->
     <div class="pane active" id="paneLook">
+      <h3>Тема</h3>
+      <div class="seg" id="designThemeSeg">
+        <button type="button" data-theme="light">Светлая</button>
+        <button type="button" data-theme="dark">Тёмная</button>
+        <button type="button" data-theme="wallpaper">Мой фон</button>
+      </div>
       <h3>Фон</h3>
       <div class="seg" id="bgModeSeg">
         <button type="button" data-mode="color">Однотонный</button>
@@ -887,17 +894,32 @@ function esc(s){
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'
   }[c]));
 }
-function render(){
-  $('entries').innerHTML=entries.map((e,i)=>
-    `<div class="card">
-      <div class="date">${esc(new Date(Number(e.t)).toLocaleString('ru-RU'))}</div>
-      <div style="white-space:pre-wrap">${esc(e.text)}</div>
-
-      ${e.photoId ? `<div data-photo-id="${esc(e.photoId)}"></div>` : ''}
-
-      <button type="button" data-delete-entry="${i}" style="width:auto;padding:6px 12px;margin-top:10px;font-size:13px;opacity:.7">Удалить</button>
-    </div>`
-  ).reverse().join('');
+function render(scrollEnd=false){
+  const today=new Date();
+  const yesterday=new Date(today);
+  yesterday.setDate(yesterday.getDate()-1);
+  const dayKey=d=>d.toLocaleDateString('ru-RU');
+  const label=d=>{
+    const prefix=dayKey(d)===dayKey(today)?'Сегодня, ':dayKey(d)===dayKey(yesterday)?'Вчера, ':'';
+    return prefix+d.toLocaleDateString('ru-RU',{day:'numeric',month:'long',...(d.getFullYear()!==today.getFullYear()?{year:'numeric'}:{})});
+  };
+  let prev='';
+  const sorted=entries.map((e,i)=>({e,i})).sort((a,b)=>Number(a.e.t)-Number(b.e.t)||a.i-b.i);
+  $('entries').innerHTML=sorted.length?sorted.map(({e,i})=>{
+    const d=new Date(Number(e.t));
+    const day=dayKey(d);
+    const heading=day!==prev?`<h3 class="diary-day">${esc(label(d))}</h3>`:'';
+    prev=day;
+    return heading+`<article class="card diary-entry">
+      <time class="date diary-time">${esc(d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}))}</time>
+      <div class="diary-content">
+        ${e.text?`<div style="white-space:pre-wrap">${esc(e.text)}</div>`:''}
+        ${e.photoId?`<div data-photo-id="${esc(e.photoId)}"></div>`:''}
+        <button type="button" data-delete-entry="${i}">Удалить</button>
+      </div>
+    </article>`;
+  }).join(''):'<p class="diary-empty">Дневник пока пуст. Оставь первую запись ниже.</p>';
+  document.dispatchEvent(new CustomEvent('zerkalo:diary-render',{detail:{scrollEnd}}));
 
   $('entries').onclick=async event=>{
     const btn=event.target.closest('[data-delete-entry]');
@@ -907,7 +929,7 @@ function render(){
 
     if(!Number.isInteger(i)||i<0||i>=entries.length)return;
 
-    if(!confirm('Удалить эту запись вместе с фотографией?'))return;
+    if(!confirm('Удалить эту запись и её вложение?'))return;
 
     const removed=entries.splice(i,1)[0];
 
@@ -925,7 +947,7 @@ function render(){
       try{
         await window.ZerkaloDiaryMedia.remove(removed.photoId);
       }catch(e){
-        $('status').textContent='Запись удалена, но не удалось удалить файл фото.';
+        $('status').textContent='Запись удалена, но не удалось удалить вложение.';
       }
     }
   };
@@ -998,7 +1020,7 @@ $('save').onclick=async()=>{
     $('input').value='';
     editor(false);
     $('status').textContent='Записал.';
-    render();
+    render(true);
 
   }catch(e){
     $('status').textContent='Не удалось сохранить фото. Попробуй ещё раз.';
@@ -1189,8 +1211,8 @@ const bgEl=$('bg');
 const UI_KEY='zerkalo_ui_v1';
 const IMAGES={forest:'backgrounds/forest.jpg',sea:'backgrounds/sea.jpg',stars:'backgrounds/stars.jpg',fireplace:'backgrounds/fireplace.jpg'};
 const BG_COLORS=['#1d2a2a','#101214','#22314a','#3a2b40','#4a3a2a','#cfc9bb'];
-const TEXT_COLORS=['#f2f4f3','#ffffff','#e8dcc4','#bfe3d6','#ffd27a','#1b2423'];
-const DEFAULTS={bgMode:'image',prevMode:'image',bgImage:'forest',bgColor:'#1d2a2a',fontSize:16,textColor:'#f2f4f3',align:'left',pos:'bottom',hideFrame:false,hideLogo:false,hideStatus:false};
+const TEXT_COLORS=['#252d29','#f0eade','#f2f4f3','#ffffff','#e8dcc4','#bfe3d6','#ffd27a','#1b2423'];
+const DEFAULTS={designTheme:'light',designTextCustom:false,bgMode:'image',prevMode:'image',bgImage:'forest',bgColor:'#1d2a2a',fontSize:16,textColor:'#f2f4f3',align:'left',pos:'bottom',hideFrame:false,hideLogo:false,hideStatus:false};
 
 let ui=loadUi();
 function loadUi(){
@@ -1271,7 +1293,7 @@ async function showImage(){
   setLayer('image');
 }
 async function applyBg(){
-  if(ui.bgMode!=='mirror')stopMirror();
+  if(ui.bgMode!=='mirror'||ui.designTheme!=='wallpaper')stopMirror();
   $('mirrorResume').classList.remove('show');
   if(ui.bgMode==='color'){
     bgEl.style.background=ui.bgColor;
@@ -1318,7 +1340,7 @@ async function startMirror(){
     v.srcObject=stream;
     await v.play().catch(()=>{});
     if(ui.bgMode!=='mirror')ui.prevMode=ui.bgMode;
-    ui.bgMode='mirror';saveUi();
+    ui.bgMode='mirror';ui.designTheme='wallpaper';saveUi();applyText();
     bgEl.style.background='';
     setLayer('mirror');
     $('mirrorResume').classList.remove('show');
@@ -1347,8 +1369,12 @@ window.addEventListener('pagehide',stopMirror);
 /* ---------- текст и вид ---------- */
 function applyText(){
   const r=document.documentElement.style;
+  const theme=['light','dark','wallpaper'].includes(ui.designTheme)?ui.designTheme:'light';
+  document.body.dataset.designTheme=theme;
+  const color=theme==='wallpaper'||ui.designTextCustom?ui.textColor:theme==='dark'?'#f0eade':'#252d29';
+  document.querySelector('meta[name="theme-color"]').content=theme==='light'?'#f7f4ed':theme==='dark'?'#202421':'#101214';
   r.setProperty('--chat-font',ui.fontSize+'px');
-  r.setProperty('--chat-color',ui.textColor);
+  r.setProperty('--chat-color',color);
   r.setProperty('--chat-align',ui.align);
   const b=document.body.classList;
   b.toggle('align-center',ui.align==='center');
@@ -1374,17 +1400,18 @@ function swatches(box,colors,key,after){
   pick.oninput=()=>{ui[key]=pick.value;saveUi();after();};
   box.appendChild(pick);
 }
-swatches($('bgColors'),BG_COLORS,'bgColor',()=>{$('mirrorMsg').textContent='';ui.bgMode='color';ui.prevMode='color';saveUi();applyBg();});
-swatches($('textColors'),TEXT_COLORS,'textColor',applyText);
+swatches($('bgColors'),BG_COLORS,'bgColor',()=>{$('mirrorMsg').textContent='';ui.bgMode='color';ui.prevMode='color';ui.designTheme='wallpaper';saveUi();applyText();applyBg();});
+swatches($('textColors'),TEXT_COLORS,'textColor',()=>{ui.designTextCustom=true;saveUi();applyText();});
 
 function mark(box,attr,val){
   box.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset[attr]===val));
 }
 function syncControls(){
+  mark($('designThemeSeg'),'theme',document.body.dataset.designTheme||'light');
   mark($('bgModeSeg'),'mode',ui.bgMode);
   mark($('bgThumbs'),'img',ui.bgMode==='image'?ui.bgImage:'');
   mark($('bgColors'),'v',ui.bgMode==='color'?ui.bgColor:'');
-  mark($('textColors'),'v',ui.textColor);
+  mark($('textColors'),'v',document.documentElement.style.getPropertyValue('--chat-color')||ui.textColor);
   mark($('alignSeg'),'v',ui.align);
   mark($('posSeg'),'v',ui.pos);
   $('fontSize').value=ui.fontSize;
@@ -1398,17 +1425,24 @@ function syncControls(){
   if(custom)custom.classList.toggle('on',ui.bgMode==='image'&&ui.bgImage==='custom');
 }
 
+$('designThemeSeg').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  ui.designTheme=b.dataset.theme;ui.designTextCustom=false;
+  if(ui.designTheme!=='wallpaper')stopMirror();
+  saveUi();applyText();
+  if(ui.designTheme==='wallpaper')applyBg();
+};
 $('bgModeSeg').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const m=b.dataset.mode;
   $('mirrorMsg').textContent='';
   if(m==='mirror'){startMirror();return;}
-  ui.bgMode=m;ui.prevMode=m;saveUi();applyBg();
+  ui.bgMode=m;ui.prevMode=m;ui.designTheme='wallpaper';saveUi();applyText();applyBg();
 };
 $('bgThumbs').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   $('mirrorMsg').textContent='';
-  ui.bgMode='image';ui.prevMode='image';ui.bgImage=b.dataset.img;saveUi();applyBg();
+  ui.bgMode='image';ui.prevMode='image';ui.bgImage=b.dataset.img;ui.designTheme='wallpaper';saveUi();applyText();applyBg();
 };
 async function addCustomThumb(){
   const url=await getCustomUrl();
@@ -1433,7 +1467,7 @@ $('customBg').addEventListener('change',async e=>{
     const blob=await compressImage(file);
     await idbPut(PHOTO_KEY,{type:blob.type,buf:await blob.arrayBuffer(),savedAt:Date.now()});
     if(customUrl){URL.revokeObjectURL(customUrl);customUrl=null;}
-    ui.bgMode='image';ui.prevMode='image';ui.bgImage='custom';saveUi();
+    ui.bgMode='image';ui.prevMode='image';ui.bgImage='custom';ui.designTheme='wallpaper';saveUi();applyText();
     await addCustomThumb();
     await applyBg();
   }catch(err){
@@ -1613,10 +1647,11 @@ scrollChat();
 })();
 </script>
   <script src="voice.js?v=2.23"></script>
-  <script src="minimal-ui.js"></script>
-  <script src="diary-voice.js"></script>
+  <script src="minimal-ui.js?v=journal-1"></script>
+  <script src="diary-voice.js?v=journal-1"></script>
   <script src="patterns-ui.js?v=1"></script>
-  <script src="diary-media.js?v=1"></script>
+  <script src="diary-media.js?v=journal-1"></script>
   <script src="photo-analysis.js?v=2"></script>
 </body>
 </html>
+

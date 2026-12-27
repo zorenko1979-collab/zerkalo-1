@@ -62,10 +62,13 @@
   }
 
   const box = document.createElement('div');
+  box.id = 'diaryMediaBox';
 
   const choose = document.createElement('button');
   choose.type = 'button';
-  choose.textContent = '📎 Фото или видео';
+  choose.id = 'diaryAttach';
+  choose.setAttribute('aria-label', 'Прикрепить фото или видео');
+  choose.textContent = 'Вложить';
 
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
@@ -73,6 +76,7 @@
   fileInput.style.display = 'none';
 
   const preview = document.createElement('div');
+  preview.id = 'diaryMediaPreview';
   preview.hidden = true;
 
   const previewMedia = document.createElement('div');
@@ -123,7 +127,7 @@
     previewUrl = null;
     preview.hidden = true;
     fileInput.value = '';
-    choose.textContent = '📎 Фото или видео';
+    choose.textContent = 'Вложить';
   }
 
   choose.onclick = () => fileInput.click();
@@ -161,7 +165,7 @@
     );
 
     preview.hidden = false;
-    choose.textContent = '📎 Выбрать другой файл';
+    choose.textContent = 'Заменить';
 
     text.style.display = 'block';
     $('actions').style.display = 'grid';
@@ -266,3 +270,4 @@
 
   renderPhotos();
 })();
+

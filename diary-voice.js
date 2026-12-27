@@ -52,7 +52,7 @@
 
     input.readOnly = false;
     controls.forEach(c => c.disabled = false);
-    button.textContent = '🎙 Записать голосом';
+    button.textContent = 'Голос';
     button.setAttribute('aria-pressed','false');
 
     status.textContent = message ||
@@ -65,7 +65,7 @@
     s.active = false;
     clearTimeout(s.retry);
 
-    button.textContent = 'Завершаю…';
+    button.textContent = 'Стоп…';
     status.textContent = 'Завершаю диктовку…';
 
     if (!s.rec) return finish(s);
@@ -180,7 +180,7 @@
     input.readOnly = true;
     controls.forEach(c => c.disabled = true);
 
-    button.textContent = '■ Закончить запись';
+    button.textContent = 'Стоп';
     button.setAttribute('aria-pressed','true');
 
     status.textContent =
@@ -197,3 +197,4 @@
     if (session) finish(session);
   });
 })();
+
