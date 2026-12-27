@@ -130,10 +130,20 @@
     if (!data.patterns.length)
       return summary(notes,periods) + '\n\nПо этим записям надёжных ' +
         (periods.length === 2 ? 'различий между периодами' : 'закономерностей') + ' пока не найдено.';
-    return summary(notes,periods) + '\n\n' + data.patterns.map(p =>
+    const evidenceDates = evidence => {
+      const dates = list => [...new Set(list.map(e=>prettyDate(e.date)))].slice(0,3).join(', ');
+      if (periods.length === 1) return dates(evidence);
+      return periods.map((_,i)=>
+        (i===0?'текущий':'предыдущий')+' — '+dates(evidence.filter(e=>indexOfPeriod(Date.parse(e.date),periods)===i))
+      ).join('; ');
+    };
+    const amounts = counts(notes,periods);
+    const caution = periods.length === 2 && Math.max(...amounts) > 2*Math.min(...amounts)
+      ? '\nЗаписей в периодах разное количество, поэтому сравнение предварительное.' : '';
+    return summary(notes,periods) + caution + '\n\n' + data.patterns.slice(0,3).map(p =>
       p.observation + '\n' +
-      'Основания: ' + p.evidence.slice(0,3).map(e=>{ const quote=String(e.text||'').replace(/\s+/g,' ').trim(); return prettyDate(e.date)+(quote?' — «'+quote.slice(0,110)+(quote.length>110?'…':'')+'»':''); }).join('; ') +
-      (p.uncertainty?'\nОграничение: '+p.uncertainty:'')
+      'Записи: ' + evidenceDates(p.evidence) +
+      (p.uncertainty?'\nЧто пока неясно: '+p.uncertainty:'')
     ).join('\n\n');
   }
 
