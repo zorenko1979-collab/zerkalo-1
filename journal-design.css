@@ -102,7 +102,7 @@ body[data-design-theme="wallpaper"].no-frame #stage .bubble{background:transpare
 #minimalPatterns #patterns{width:100%;background:var(--zk-accent);color:var(--zk-on);border:0;border-radius:100px;margin:5px 0 14px}
 #minimalPatterns #send{width:100%;border:0;background:transparent;color:var(--zk-accent);text-decoration:underline;margin-top:12px}
 #minimalPatterns .pattern{background:transparent;border:0;border-bottom:1px solid var(--zk-line);border-radius:0;padding:16px 0;margin:0;color:var(--zk-content);font-size:var(--chat-font);line-height:1.55}
-#minimalPatterns .pattern>b{font-family:Georgia,serif;font-weight:400;color:var(--zk-content);font-size:calc(var(--chat-font) + 4px);line-height:1.35}
+#minimalPatterns .pattern>b{display:block;font-family:inherit;font-weight:550;color:var(--zk-content);font-size:var(--chat-font);line-height:1.5}
 #minimalPatterns .pattern .card{background:var(--zk-soft);border-color:var(--zk-line);color:var(--zk-content);font-size:var(--chat-font)}
 #minimalPatterns summary{color:var(--zk-accent);font-size:14px}
 #minimalPatterns .small,#minimalPatternStatus{color:var(--zk-muted);opacity:1}
