@@ -1,7 +1,9 @@
 (() => {
-  const MAX_ENTRIES = 200;
-  const MAX_TEXT = 60000;
-  const validTime = t => Number.isFinite(Number(t)) &&
+  // Refuse oversized periods explicitly rather than silently discarding older records.
+  const MAX_ENTRIES = 500;
+  const MAX_TEXT = 120000;
+  const validTime = t => t !== null && t !== undefined && t !== '' &&
+    Number.isFinite(Number(t)) && Number(t)>0 &&
     Math.abs(Number(t)) <= 8640000000000000;
 
   function shift(date, unit, count) {
@@ -33,7 +35,7 @@
     const q = message.toLowerCase().replace(/ё/g,'е');
     const compare = /сравн|сопостав|(?:что|как) (?:изменил|поменял)|разниц/.test(q);
     if (!compare && !/закономерност|анализ|повторя|динамик/.test(q)) return null;
-    if (/за\s+(?:все\s+время|весь\s+период)|все\s+записи/.test(q)) {
+    if (/за\s+(?:все\s+время|весь\s+период)|все\s+записи|всю\s+историю|всем\s+периоде/.test(q)) {
       return compare ? null : range('all',1,false,now);
     }
     const m = q.match(/(?:последн[а-я]*|прошедш[а-я]*|за)\s+(?:(\d{1,3}|один|одну|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|двенадцать)\s+)?(день|дня|дней|недел[а-я]*|месяц[а-я]*)/);
@@ -51,22 +53,35 @@
   const indexOfPeriod = (t, periods) => periods.findIndex(p =>
     (p.start === null || Number(t) >= p.start) && Number(t) < p.end);
   const prettyDate = t => new Date(t).toLocaleDateString('ru-RU');
-  const periodLabel = p => p.start === null ? 'Все записи' :
+  const periodLabel = p => p.start === null ? 'Всё время' :
     prettyDate(p.start) + ' — ' + prettyDate(p.end-1);
   const counts = (notes, periods) => periods.map((p,i) =>
     notes.filter(e => indexOfPeriod(e.t,periods) === i).length);
-  const summary = (notes, periods) => counts(notes,periods).map((n,i) =>
-    (periods.length === 2 ? (i ? 'Предыдущий: ' : 'Текущий: ') : '') +
-    periodLabel(periods[i]) + ' · записей: ' + n).join('\n');
+  const sourceName = source => source==='chat'?'Собеседник':'Дневник';
+  const sourceCounts = notes => ({
+    diary:notes.filter(n=>n.source!=='chat').length,
+    chat:notes.filter(n=>n.source==='chat').length
+  });
+  const summary = (notes, periods) => periods.map((p,i)=>{
+    const c=sourceCounts(notes.filter(e=>indexOfPeriod(e.t,periods)===i));
+    return (periods.length===2?(i?'Предыдущий: ':'Текущий: '):'')+
+      periodLabel(p)+' · дневник: '+c.diary+' · сообщения: '+c.chat;
+  }).join('\n');
+  const undatedNote = n => n>0?
+    '\nСтарые сообщения без дат сохранены, но не участвуют в анализе по времени.':'';
+  const consentText = notes => {
+    const c=sourceCounts(notes);
+    return 'Передать выбранные данные в OpenAI для анализа?\nДневник: '+c.diary+'; твои сообщения из Собеседника: '+c.chat+'.\nИсходные записи не изменятся. Запрос использует платный API.';
+  };
 
   function issue(notes, periods) {
     if (notes.length > MAX_ENTRIES || notes.reduce((n,e)=>n+e.text.length,0)>MAX_TEXT)
-      return 'Слишком много записей или текста. Выбери меньший период.';
+      return 'Слишком много данных для одного анализа (максимум 500 записей и сообщений, 120 000 символов). Выбери меньший период. История сохранена без сокращения.';
     const n = counts(notes,periods);
     if (periods.length === 2 && n.some(x=>x<2))
-      return 'Для сравнения нужно хотя бы две записи в каждом периоде.\n' + summary(notes,periods);
+      return 'Для сравнения нужно хотя бы два источника (записи или сообщения) в каждом периоде.\n' + summary(notes,periods);
     if (notes.length < 3)
-      return 'Пока мало данных: ' + notes.length + ' записей. Нужно хотя бы три.\n' + summary(notes,periods);
+      return 'Пока мало данных: '+notes.length+' записей и сообщений. Нужно хотя бы три.\n'+summary(notes,periods);
     return '';
   }
 
@@ -76,7 +91,7 @@
       indexOfPeriod(e.t,periods) >= 0 &&
       ((typeof e.text === 'string' && e.text.trim()) || (includeDescriptions && e.photoId)));
     if (selected.length > MAX_ENTRIES)
-      throw new Error('В выбранных периодах больше 200 записей. Выбери меньший период.');
+      throw new Error('В выбранных периодах слишком много записей для одного анализа. Выбери меньший период.');
     const notes = [];
     for (const e of selected) {
       if (!canRead()) throw new Error('Доступ к дневнику отключён.');
@@ -87,10 +102,18 @@
           text += (text ? '\n' : '') + '[Сохранённое описание фото от ИИ, может ошибаться]: ' + description.trim();
         }
       }
-      if (text) notes.push({t:Number(e.t),text});
+      if (text) notes.push({t:Number(e.t),text,source:'diary'});
     }
     if (!canRead()) throw new Error('Доступ к дневнику отключён.');
-    return notes.sort((a,b)=>a.t-b.t);
+    const archive=await window.ZerkaloConversationArchive.read();
+    if (!canRead()) throw new Error('Доступ к дневнику отключён.');
+    for(const turn of archive.turns){
+      if(turn.analysis||!validTime(turn.t)||turn.t>Date.now()||
+        indexOfPeriod(turn.t,periods)<0||typeof turn.user!=='string'||!turn.user.trim())continue;
+      // Only the person's words are evidence. AI replies are stored locally, not sent for analysis.
+      notes.push({t:turn.t,text:turn.user.trim(),source:'chat'});
+    }
+    return {notes:notes.sort((a,b)=>a.t-b.t),undated:archive.undated};
   }
 
   const allowed = () => document.getElementById('diaryAccess')?.checked === true;
@@ -122,16 +145,17 @@
 
   async function analyseChat(message, entries, periods) {
     if (!allowed()) return 'Для анализа дневника в разговоре включи «Доступ ИИ к дневнику и медиа» в настройках. Можно также запустить анализ отдельно во вкладке «Закономерности».';
-    const notes = await snapshot(entries,periods,true,allowed);
+    const {notes,undated} = await snapshot(entries,periods,true,allowed);
     const problem = issue(notes,periods);
-    if (problem) return problem;
+    if (problem) return problem+undatedNote(undated);
+    if(sourceCounts(notes).chat>0&&!confirm(consentText(notes)))return 'Анализ отменён.';
     const data = await request(notes,periods,message,allowed);
     if (!data) return 'Анализ отменён.';
     if (!data.patterns.length)
-      return summary(notes,periods) + '\n\nПо этим записям надёжных ' +
+      return summary(notes,periods) + undatedNote(undated) + '\n\nПо этим записям и сообщениям надёжных ' +
         (periods.length === 2 ? 'различий между периодами' : 'закономерностей') + ' пока не найдено.';
     const evidenceDates = evidence => {
-      const dates = list => [...new Set(list.map(e=>prettyDate(e.date)))].slice(0,3).join(', ');
+      const dates = list => [...new Set(list.map(e=>sourceName(e.source)+' '+prettyDate(e.date)))].slice(0,4).join(', ');
       if (periods.length === 1) return dates(evidence);
       return periods.map((_,i)=>
         (i===0?'текущий':'предыдущий')+' — '+dates(evidence.filter(e=>indexOfPeriod(Date.parse(e.date),periods)===i))
@@ -140,9 +164,9 @@
     const amounts = counts(notes,periods);
     const caution = periods.length === 2 && Math.max(...amounts) > 2*Math.min(...amounts)
       ? '\nЗаписей в периодах разное количество, поэтому сравнение предварительное.' : '';
-    return summary(notes,periods) + caution + '\n\n' + data.patterns.slice(0,3).map(p =>
+    return summary(notes,periods) + undatedNote(undated) + caution + '\n\n' + data.patterns.slice(0,3).map(p =>
       p.observation + '\n' +
-      'Записи: ' + evidenceDates(p.evidence) +
+      'Основания: ' + evidenceDates(p.evidence) +
       (p.uncertainty?'\nЧто пока неясно: '+p.uncertainty:'')
     ).join('\n\n');
   }
@@ -165,7 +189,7 @@
   const period=el('select');
   period.id='pattern-period';
   period.style.cssText='display:block;width:100%;margin:8px 0 12px;padding:12px;border:1px solid #59635d;border-radius:14px;background:#1a1c1f;color:#fff;font:inherit;';
-  for(const [value,title] of [['7','Последние 7 дней'],['30','Последние 30 дней'],['90','Последние 3 месяца'],['all','Все записи']]){
+  for(const [value,title] of [['7','Последние 7 дней'],['30','Последние 30 дней'],['90','Последние 3 месяца'],['all','Всё время']]){
     const option=el('option',title);
     option.value=value;
     period.append(option);
@@ -182,7 +206,9 @@
   rangeInfo.style.cssText='white-space:pre-line;margin:0 0 10px';
   const selectedPeriods=()=>period.value==='all'?range('all',1):
     period.value==='90'?range('month',3,compare.checked):range('day',Number(period.value),compare.checked);
-  button.before(label,period,compareLabel,rangeInfo);
+  const sourceInfo=el('div','Дневник и твои сообщения из Собеседника','small');
+  sourceInfo.style.cssText='margin:0 0 12px';
+  button.before(label,period,compareLabel,rangeInfo,sourceInfo);
   button.onclick=null;
   result.setAttribute('aria-live','polite');
   result.replaceChildren();
@@ -221,20 +247,20 @@
     compare.disabled=true;
     try{
       show('ЗЕРКАЛО подготавливает записи…');
-      const notes=await snapshot(entries,periods,accepted,canSend);
+      const {notes,undated}=await snapshot(entries,periods,accepted,canSend);
       const problem=issue(notes,periods);
-      if(problem){show(problem);return;}
-      if(!accepted&&!confirm('Передать выбранные текстовые записи ('+notes.length+') в OpenAI для анализа? Дневник останется без изменений. Запрос использует платный API.')){
+      if(problem){show(problem+undatedNote(undated));return;}
+      if((!accepted||sourceCounts(notes).chat>0)&&!confirm(consentText(notes))){
         show('Анализ отменён.');return;
       }
       show(compare.checked?'ЗЕРКАЛО сравнивает периоды…':'ЗЕРКАЛО ищет связи между записями…');
       const data=await request(notes,periods,'',canSend);
       if(!data){show('Анализ отменён.');return;}
-      const info=el('div',summary(notes,periods),'small');
+      const info=el('div',summary(notes,periods)+undatedNote(undated),'small');
       info.style.whiteSpace='pre-line';
       result.replaceChildren(info);
       if(!data.patterns.length){
-        result.append(el('div','По выбранным записям надёжных '+(compare.checked?'различий между периодами':'закономерностей')+' пока не найдено.','pattern'));
+        result.append(el('div','По выбранным записям и сообщениям надёжных '+(compare.checked?'различий между периодами':'закономерностей')+' пока не найдено.','pattern'));
         return;
       }
       for(const pattern of data.patterns){
@@ -242,11 +268,11 @@
         card.append(el('b',pattern.observation));
         const details=el('details');
         details.style.marginTop='10px';
-        details.append(el('summary','Исходные записи'));
+        details.append(el('summary','Исходные записи и сообщения'));
         for(const entry of pattern.evidence){
           const source=el('div','','card');
           const group=periods.length===2?(indexOfPeriod(Date.parse(entry.date),periods)===1?'Предыдущий · ':'Текущий · '):'';
-          source.append(el('div',group+new Date(entry.date).toLocaleString('ru-RU'),'date'));
+          source.append(el('div',group+sourceName(entry.source)+' · '+new Date(entry.date).toLocaleString('ru-RU'),'date'));
           const quote=el('div',entry.text);
           quote.style.whiteSpace='pre-wrap';
           source.append(quote);

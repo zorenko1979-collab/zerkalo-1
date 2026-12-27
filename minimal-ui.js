@@ -102,12 +102,13 @@
     if(tab!=='chat'&&document.body.classList.contains('voice-on'))$('voiceStop')?.click();
     if(document.body.classList.contains('sheet-open'))$('sheetClose').click();
     document.activeElement?.blur();
+    if(document.body.dataset.minimalTab==='chat'&&tab!=='chat')window.ZerkaloChatScroll?.leave();
     document.body.dataset.minimalTab=tab;
     nav.querySelectorAll('button').forEach(b=>{
       if(b.dataset.tab===tab)b.setAttribute('aria-current','page');
       else b.removeAttribute('aria-current');
     });
-    if(tab==='chat'&&$('chatlog'))$('chatlog').scrollTop=$('chatlog').scrollHeight;
+    if(tab==='chat')requestAnimationFrame(()=>window.ZerkaloChatScroll?.enter());
     if(tab==='diary'){pinned=true;requestAnimationFrame(scrollDiary)}
     if(tab==='patterns')$('minimalPatternStatus').textContent='';
   }

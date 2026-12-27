@@ -154,6 +154,8 @@ body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
 #memoryStatus:empty{display:none}
 </style>
 <link rel="stylesheet" href="journal-design.css?v=3">
+<script src="chat-archive.js?v=1"></script>
+<style>#chatlog{overflow-anchor:none}</style>
 <style id="zk-hide-vercel-toolbar">
 /* Hide the hosting provider's preview-only overlay; leave application controls intact. */
 vercel-live-feedback { display: none !important; visibility: hidden !important; pointer-events: none !important; }
@@ -392,7 +394,8 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
       <div class="status" id="status" aria-live="polite"></div>
       <div id="result"></div>
       <div id="entries"></div>
-      <button class="danger" id="clear">Удалить все записи</button>
+      <button class="danger" id="clear">Удалить все записи дневника</button>
+      <button class="danger" id="clearConversations" type="button">Удалить историю общения</button>
     </div>
 
   </div>
@@ -647,6 +650,7 @@ $('newConversation').onclick = () => {
 
   chatHistory = [];
   $('chatlog').textContent = '';
+  window.ZerkaloChatScroll?.reset();
   $('chatmessage').value = '';
   $('chatstatus').textContent = 'Новый разговор начат';
 };
@@ -655,8 +659,48 @@ function chatBubble(kind,text){
   element.className='bubble '+kind;
   element.textContent=text;
   $('chatlog').appendChild(element);
-  $('chatlog').scrollTop=$('chatlog').scrollHeight;
+  return element;
 }
+// Scroll to the START of a new answer, not its end. Preserve position when reading older messages.
+let replyAnchor=null, savedChatTop=0, chatOpened=false;
+function alignReply(){
+  const log=$('chatlog');
+  if(!replyAnchor||!log.clientHeight||!replyAnchor.isConnected)return;
+  log.scrollTop=Math.max(0,log.scrollTop+replyAnchor.getBoundingClientRect().top-log.getBoundingClientRect().top-6);
+  savedChatTop=log.scrollTop;
+  replyAnchor=null;
+}
+window.ZerkaloChatScroll=Object.freeze({
+  enter(){
+    const log=$('chatlog');
+    if(!chatOpened&&!replyAnchor)replyAnchor=log.querySelector('.bubble.ai:last-child');
+    chatOpened=true;
+    if(replyAnchor)alignReply();
+    else log.scrollTop=savedChatTop;
+  },
+  leave(){savedChatTop=$('chatlog').scrollTop;},
+  reset(){replyAnchor=null;savedChatTop=0;chatOpened=false;},
+  reply(element,follow){
+    if(!follow)return;
+    replyAnchor=element;
+    requestAnimationFrame(alignReply);
+  }
+});
+$('chatlog').addEventListener('scroll',()=>{if($('chatlog').clientHeight)savedChatTop=$('chatlog').scrollTop;},{passive:true});
+$('clearConversations').onclick=async()=>{
+  if($('chatsend').disabled||!confirm('Удалить все разговоры на этом устройстве, включая архив для закономерностей? Дневник и накопленные наблюдения останутся.'))return;
+  $('chatsend').disabled=true;
+  try{
+    await window.ZerkaloConversationArchive.clear();
+    chatHistory=[];
+    $('chatlog').textContent='';
+    window.ZerkaloChatScroll.reset();
+    $('status').textContent='История общения удалена.';
+    $('chatstatus').textContent='История общения удалена.';
+    $('result').replaceChildren();
+  }catch(_){$('status').textContent='Не удалось удалить историю общения. Попробуй снова.';}
+  finally{$('chatsend').disabled=Boolean(pendingMemory);}
+};
 
 // Keep the approval in the page, rather than a browser-controlled modal.
 let pendingMemory = null;
@@ -748,8 +792,11 @@ $('chatsend').onclick=async()=>{
   const message=$('chatmessage').value.trim();
   if(!message||$('chatsend').disabled||pendingMemory)return;
   memoryStatus('');
-
-  
+  const sentAt=Date.now();
+  const turnId=globalThis.crypto?.randomUUID?.()||sentAt+'-'+Math.random().toString(36).slice(2);
+  const log=$('chatlog');
+  const initialTop=log.scrollTop;
+  const wasNearEnd=!log.clientHeight||log.scrollHeight-log.clientHeight-initialTop<90;
 
   $('chatsend').disabled=true;
   $('chatstatus').textContent='ЗЕРКАЛО думает…';
@@ -806,7 +853,7 @@ const sendRequest = (code = '') => fetch('/api/chat', {
   },
   body: JSON.stringify({
     message,
-    history: chatHistory.slice(-12),
+    history: chatHistory.slice(-12).map(({role,content})=>({role,content})),
     personalMemory: memorySnapshot.map(item => item.note),
     diaryAccess: $('diaryAccess')?.checked === true,
     diaryEntries: $('diaryAccess')?.checked ? diarySnapshot : [],
@@ -849,27 +896,35 @@ if (response.status === 401) {
     if (collecting && $('collectExperience').checked && data.experience) {
       applyMemoryOperation(data.experience, memorySnapshot);
     }
+    const follow = !log.clientHeight || (wasNearEnd
+      ? log.scrollHeight-log.clientHeight-log.scrollTop<120 || Math.abs(log.scrollTop-initialTop)<12
+      : Math.abs(log.scrollTop-initialTop)<12);
     chatBubble('me',message);
-    chatBubble('ai',reply);
+    const replyNode=chatBubble('ai',reply);
+    window.ZerkaloChatScroll.reply(replyNode,follow);
 
+    const analysisRequest=Boolean(selectedPeriods);
     chatHistory.push(
-      {role:'user',content:message},
-      {role:'assistant',content:reply}
-  );
-chatHistory=chatHistory.slice(-200);
-
-try{
-  localStorage.setItem(CHAT_KEY,JSON.stringify(chatHistory));
-}catch(e){
-  alert('Не удалось сохранить историю разговора.');
-}
+      {role:'user',content:message,t:sentAt,id:turnId,analysis:analysisRequest},
+      {role:'assistant',content:reply,t:Date.now(),id:turnId}
+    );
+    chatHistory=chatHistory.slice(-200);
+    let archiveSaved=true, recentSaved=true;
+    try{localStorage.setItem(CHAT_KEY,JSON.stringify(chatHistory));}
+    catch(_){recentSaved=false;}
+    try{
+      await window.ZerkaloConversationArchive.save({id:turnId,t:sentAt,user:message,assistant:reply,analysis:analysisRequest});
+    }catch(_){archiveSaved=false;}
 
 
     if($('chatmessage').value.trim()===message){
       $('chatmessage').value='';
     }
 
-    $('chatstatus').textContent='Помню последние 12 сообщений до обновления страницы.';
+    $('chatstatus').textContent=!archiveSaved
+      ? 'Не удалось сохранить разговор в полный архив.' 
+      : !recentSaved ? 'Архив сохранён; не удалось сохранить недавний чат для отображения.'
+      : 'Разговор сохранён. В ответах учитываю последние 12 сообщений.';
 
   }catch(e){
     $('chatstatus').textContent='Не удалось получить ответ: '+e.message;
@@ -1564,8 +1619,8 @@ $('micBtn').onclick=()=>{openSheet('paneRecords');$('voice').click();};
 $('kbdBtn').onclick=()=>{openSheet('paneRecords');$('write').click();};
 
 /* ---------- клавиатура не перекрывает поле ---------- */
-function scrollChat(){const l=$('chatlog');l.scrollTop=l.scrollHeight;}
-new MutationObserver(scrollChat).observe($('chatlog'),{childList:true});
+// Do not force chat to the bottom on layout or keyboard changes.
+function scrollChat(){alignReply();}
 function fitViewport(){
   const vv=window.visualViewport;
   if(!vv)return;
@@ -1574,10 +1629,9 @@ function fitViewport(){
   $('app').style.transform=off?'translateY('+off+'px)':'';
 }
 if(window.visualViewport){
-  visualViewport.addEventListener('resize',()=>{fitViewport();scrollChat();});
+  visualViewport.addEventListener('resize',fitViewport);
   visualViewport.addEventListener('scroll',fitViewport);
 }
-msg.addEventListener('focus',()=>setTimeout(scrollChat,300));
 msg.addEventListener('blur',()=>setTimeout(()=>{window.scrollTo(0,0);fitViewport();},50));
 
 /* ---------- клавиатура внутри меню (iOS не уменьшает окно под клавиатуру) ---------- */
@@ -1659,9 +1713,9 @@ scrollChat();
 })();
 </script>
   <script src="voice.js?v=2.23"></script>
-  <script src="minimal-ui.js?v=journal-1"></script>
+  <script src="minimal-ui.js?v=journal-2"></script>
   <script src="diary-voice.js?v=journal-1"></script>
-  <script src="patterns-ui.js?v=3"></script>
+  <script src="patterns-ui.js?v=4"></script>
   <script src="diary-media.js?v=journal-1"></script>
   <script src="photo-analysis.js?v=2"></script>
 </body>
