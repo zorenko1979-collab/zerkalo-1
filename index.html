@@ -164,6 +164,21 @@ body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
 }
 #chatlog .zk-chat-copy:focus-visible{outline:2px solid var(--zk-accent,#aacbb7);outline-offset:2px}
 #minimalPatterns .zk-analysis-copy{margin-top:10px;width:100%;background:transparent;color:var(--zk-accent);min-height:44px}
+
+#minimalPatterns .zk-analysis-sources{margin:2px 0 12px;padding:0;color:var(--zk-muted)}
+#minimalPatterns .zk-analysis-sources summary{font-size:12px;color:var(--zk-muted);cursor:pointer}
+#minimalPatterns .zk-analysis-sources .small{font-size:12px;line-height:1.5;margin-top:7px}
+#minimalPatterns .zk-analysis-note{margin:0 0 12px;color:var(--zk-muted);font-size:12px;line-height:1.45}
+#minimalPatterns .zk-analysis-lead{font-size:var(--chat-font);line-height:1.55;margin:12px 0;color:var(--zk-content)}
+#minimalPatterns .zk-analysis-section-title{font:600 13px/1.4 system-ui,-apple-system,sans-serif;color:var(--zk-accent);margin:18px 0 0}
+#minimalPatterns .zk-insight{padding:16px 0}
+#minimalPatterns .zk-insight-title{font-family:Georgia,"Times New Roman",serif;font-size:calc(var(--chat-font) + 3px);line-height:1.25;font-weight:400;margin:0 0 10px;letter-spacing:-.2px;color:var(--zk-ink)}
+#minimalPatterns .zk-insight-text{font-family:inherit;font-size:var(--chat-font);font-weight:400;margin:0 0 9px;line-height:1.55}
+#minimalPatterns .zk-insight-uncertainty{color:var(--zk-muted);font-size:calc(var(--chat-font) - 2px);line-height:1.45;margin:8px 0}
+#minimalPatterns .zk-insight-reflection{font-size:var(--chat-font);line-height:1.45;color:var(--zk-accent);border-left:2px solid var(--zk-gold);padding-left:11px;margin:12px 0; font-weight:500}
+#minimalPatterns .zk-insight details{margin-top:9px}
+#minimalPatterns .zk-insight details summary{font-size:13px;color:var(--zk-muted);cursor:pointer}
+
 </style>
 <style id="zk-hide-vercel-toolbar">
 /* Hide the hosting provider's preview-only overlay; leave application controls intact. */
@@ -1757,7 +1772,7 @@ scrollChat();
   <script src="voice.js?v=2.23"></script>
   <script src="minimal-ui.js?v=journal-2"></script>
   <script src="diary-voice.js?v=journal-1"></script>
-  <script src="patterns-ui.js?v=5"></script>
+  <script src="patterns-ui.js?v=6"></script>
   <script src="diary-media.js?v=journal-1"></script>
   <script src="photo-analysis.js?v=2"></script>
 </body>

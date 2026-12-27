@@ -83,8 +83,8 @@
     if (notes.length > MAX_ENTRIES || notes.reduce((n,e)=>n+e.text.length,0)>MAX_TEXT)
       return 'Слишком много данных для одного анализа (максимум 500 записей и сообщений, 120 000 символов). Выбери меньший период. История сохранена без сокращения.';
     const n = counts(notes,periods);
-    if (periods.length === 2 && n.some(x=>x<2))
-      return 'Для сравнения нужно хотя бы два источника (записи или сообщения) в каждом периоде.\n' + summary(notes,periods);
+    if (periods.length === 2 && n.some(x=>x<2) && n[0]<3)
+      return 'Пока мало записей для сравнения. Выбери более длинный период, чтобы я мог заметить изменения.\n' + summary(notes,periods);
     if (notes.length < 3)
       return 'Пока мало данных: '+notes.length+' записей и сообщений. Нужно хотя бы три.\n'+summary(notes,periods);
     return '';
@@ -148,6 +148,37 @@
     return data;
   }
 
+  function unpack(data,notes,periods){
+    const comparison=periods.length===2;
+    const countsByPeriod=counts(notes,periods);
+    const insights=data.patterns.slice(0,3);
+    const fresh=comparison&&!insights.length&&Array.isArray(data.currentPatterns)?data.currentPatterns.slice(0,2):[];
+    let intro='';
+    if(comparison&&!insights.length){
+      intro=countsByPeriod[1]<3||countsByPeriod[0]>2*countsByPeriod[1]
+        ? 'За текущий период у меня '+countsByPeriod[0]+' записей и сообщений, а за предыдущий — '+countsByPeriod[1]+'. По ним пока нельзя уверенно сказать, что изменилось.'
+        : 'Я пока не вижу изменения между этими периодами, которое мог бы подтвердить твоими записями.';
+      if(!fresh.length)intro+=' Попробуй взять более длинный период.';
+    }else if(!insights.length){
+      intro='Пока не вижу связи, которую могу подтвердить. Попробуй выбрать более длинный период или вернуться к анализу, когда накопится больше наблюдений.';
+    }else if(comparison&&Math.max(...countsByPeriod)>2*Math.min(...countsByPeriod)){
+      intro='В этих периодах очень разное количество записей, поэтому сравнение пока предварительное.';
+    }
+    return {insights:insights.length?insights:fresh,fresh:fresh.length>0,intro};
+  }
+  function formatFinding(p){
+    const evidence=[...new Set(p.evidence.map(e=>sourceName(e.source)+' '+prettyDate(e.date)))].join('; ');
+    return (p.title?p.title+'\n':'')+p.observation+
+      (p.uncertainty?'\nЧто пока неясно: '+p.uncertainty:'')+
+      (p.reflection?'\n'+p.reflection:'')+
+      '\nОснования: '+evidence;
+  }
+  function analysisText(data,notes,periods,undated){
+    const view=unpack(data,notes,periods);
+    return [summary(notes,periods)+undatedNote(undated),
+      view.intro,view.fresh?'Что я замечаю сейчас (не сравнение с прошлым)':'',
+      ...view.insights.map(formatFinding)].filter(Boolean).join('\n\n');
+  }
   async function analyseChat(message, entries, periods) {
     if (!allowed()) return 'Для анализа дневника в разговоре включи «Доступ ИИ к дневнику и медиа» в настройках. Можно также запустить анализ отдельно во вкладке «Закономерности».';
     const {notes,undated} = await snapshot(entries,periods,true,allowed);
@@ -156,24 +187,7 @@
     if(sourceCounts(notes).chat>0&&!confirm(consentText(notes)))return 'Анализ отменён.';
     const data = await request(notes,periods,message,allowed);
     if (!data) return 'Анализ отменён.';
-    if (!data.patterns.length)
-      return summary(notes,periods) + undatedNote(undated) + '\n\nПо этим записям и сообщениям надёжных ' +
-        (periods.length === 2 ? 'различий между периодами' : 'закономерностей') + ' пока не найдено.';
-    const evidenceDates = evidence => {
-      const dates = list => [...new Set(list.map(e=>sourceName(e.source)+' '+prettyDate(e.date)))].slice(0,4).join(', ');
-      if (periods.length === 1) return dates(evidence);
-      return periods.map((_,i)=>
-        (i===0?'текущий':'предыдущий')+' — '+dates(evidence.filter(e=>indexOfPeriod(Date.parse(e.date),periods)===i))
-      ).join('; ');
-    };
-    const amounts = counts(notes,periods);
-    const caution = periods.length === 2 && Math.max(...amounts) > 2*Math.min(...amounts)
-      ? '\nЗаписей в периодах разное количество, поэтому сравнение предварительное.' : '';
-    return summary(notes,periods) + undatedNote(undated) + caution + '\n\n' + data.patterns.slice(0,3).map(p =>
-      p.observation + '\n' +
-      'Основания: ' + evidenceDates(p.evidence) +
-      (p.uncertainty?'\nЧто пока неясно: '+p.uncertainty:'')
-    ).join('\n\n');
+    return analysisText(data,notes,periods,undated);
   }
 
   window.ZerkaloDiaryAnalysis = Object.freeze({parse,range,summary,issue,indexOfPeriod,analyseChat});
@@ -261,28 +275,30 @@
       show(compare.checked?'ЗЕРКАЛО сравнивает периоды…':'ЗЕРКАЛО ищет связи между записями…');
       const data=await request(notes,periods,'',canSend);
       if(!data){show('Анализ отменён.');return;}
-      const resultSummary=summary(notes,periods)+undatedNote(undated);
-      const info=el('div',resultSummary,'small');
+      const view=unpack(data,notes,periods);
+      const numbers=counts(notes,periods);
+      const sourceDetails=el('details','','zk-analysis-sources');
+      sourceDetails.append(el('summary',periods.length===2
+        ? 'Источники: '+numbers[0]+' сейчас · '+numbers[1]+' раньше'
+        : 'Источники: '+notes.length+' · дневник и общение'));
+      const info=el('div',summary(notes,periods),'small');
       info.style.whiteSpace='pre-line';
-      result.replaceChildren(info);
-      const copyResult=text=>{
-        if(window.ZerkaloCopyButton)result.append(window.ZerkaloCopyButton(text,'Скопировать анализ','zk-analysis-copy'));
-      };
-      if(!data.patterns.length){
-        const message='По выбранным записям и сообщениям надёжных '+(compare.checked?'различий между периодами':'закономерностей')+' пока не найдено.';
-        result.append(el('div',message,'pattern'));
-        copyResult(resultSummary+'\n\n'+message);
-        return;
-      }
-      for(const pattern of data.patterns){
-        const card=el('div','','pattern');
-        card.append(el('b',pattern.observation));
+      sourceDetails.append(info);
+      result.replaceChildren(sourceDetails);
+      if(undated>0)result.append(el('p','Старые сообщения без дат сохранены, но не вошли в анализ.','zk-analysis-note'));
+      if(view.intro)result.append(el('p',view.intro,'zk-analysis-lead'));
+      if(view.fresh)result.append(el('h3','Что я замечаю сейчас','zk-analysis-section-title'));
+      for(const pattern of view.insights){
+        const card=el('article','','pattern zk-insight');
+        if(pattern.title)card.append(el('h3',pattern.title,'zk-insight-title'));
+        card.append(el('p',pattern.observation,'zk-insight-text'));
+        if(pattern.uncertainty)card.append(el('p',pattern.uncertainty,'zk-insight-uncertainty'));
+        if(pattern.reflection)card.append(el('p',pattern.reflection,'zk-insight-reflection'));
         const details=el('details');
-        details.style.marginTop='10px';
-        details.append(el('summary','Исходные записи и сообщения'));
+        details.append(el('summary','На чём основано'));
         for(const entry of pattern.evidence){
           const source=el('div','','card');
-          const group=periods.length===2?(indexOfPeriod(Date.parse(entry.date),periods)===1?'Предыдущий · ':'Текущий · '):'';
+          const group=periods.length===2&&!view.fresh?(indexOfPeriod(Date.parse(entry.date),periods)===1?'Предыдущий · ':'Текущий · '):'';
           source.append(el('div',group+sourceName(entry.source)+' · '+new Date(entry.date).toLocaleString('ru-RU'),'date'));
           const quote=el('div',entry.text);
           quote.style.whiteSpace='pre-wrap';
@@ -290,15 +306,9 @@
           details.append(source);
         }
         card.append(details);
-        if(pattern.uncertainty) card.append(el('p',pattern.uncertainty,'small'));
         result.append(card);
       }
-      // Copy conclusions and source dates, not full private diary excerpts.
-      copyResult(resultSummary+'\n\n'+data.patterns.map(pattern=>
-        pattern.observation+'\nОснования: '+pattern.evidence.map(entry=>
-          sourceName(entry.source)+' '+prettyDate(entry.date)).join('; ')+
-        (pattern.uncertainty?'\nОграничение: '+pattern.uncertainty:'')
-      ).join('\n\n'));
+      if(window.ZerkaloCopyButton)result.append(window.ZerkaloCopyButton(analysisText(data,notes,periods,undated),'Скопировать анализ','zk-analysis-copy'));
     }catch(error){
       show('Не удалось выполнить анализ: '+error.message);
     }finally{
