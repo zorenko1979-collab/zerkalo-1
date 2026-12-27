@@ -33,10 +33,15 @@
 
   function parse(message, now = new Date()) {
     const q = message.toLowerCase().replace(/ё/g,'е');
-    const compare = /сравн|сопостав|(?:что|как) (?:изменил|поменял)|разниц/.test(q);
-    if (!compare && !/закономерност|анализ|повторя|динамик/.test(q)) return null;
+    const comparisonVerb = /сравн|сопостав|(?:что|как) (?:изменил|поменял)|разниц/.test(q);
+    const analysisIntent = /закономерност|анализ|повторя|динамик/.test(q);
+    const sourceComparison = /дневник|сообщени|общени|разговор/.test(q);
+    const temporalComparison = /предыдущ|предшеств|прошл|раньше|прежде|изменил|поменял|разниц|против/.test(q);
+    // Comparing diary and conversation is not the same as comparing calendar periods.
+    const compare = comparisonVerb && (!sourceComparison || temporalComparison);
+    if (!comparisonVerb && !analysisIntent) return null;
     if (/за\s+(?:все\s+время|весь\s+период)|все\s+записи|всю\s+историю|всем\s+периоде/.test(q)) {
-      return compare ? null : range('all',1,false,now);
+      return temporalComparison && comparisonVerb ? null : range('all',1,false,now);
     }
     const m = q.match(/(?:последн[а-я]*|прошедш[а-я]*|за)\s+(?:(\d{1,3}|один|одну|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|двенадцать)\s+)?(день|дня|дней|недел[а-я]*|месяц[а-я]*)/);
     if (!m) return null;
@@ -256,11 +261,17 @@
       show(compare.checked?'ЗЕРКАЛО сравнивает периоды…':'ЗЕРКАЛО ищет связи между записями…');
       const data=await request(notes,periods,'',canSend);
       if(!data){show('Анализ отменён.');return;}
-      const info=el('div',summary(notes,periods)+undatedNote(undated),'small');
+      const resultSummary=summary(notes,periods)+undatedNote(undated);
+      const info=el('div',resultSummary,'small');
       info.style.whiteSpace='pre-line';
       result.replaceChildren(info);
+      const copyResult=text=>{
+        if(window.ZerkaloCopyButton)result.append(window.ZerkaloCopyButton(text,'Скопировать анализ','zk-analysis-copy'));
+      };
       if(!data.patterns.length){
-        result.append(el('div','По выбранным записям и сообщениям надёжных '+(compare.checked?'различий между периодами':'закономерностей')+' пока не найдено.','pattern'));
+        const message='По выбранным записям и сообщениям надёжных '+(compare.checked?'различий между периодами':'закономерностей')+' пока не найдено.';
+        result.append(el('div',message,'pattern'));
+        copyResult(resultSummary+'\n\n'+message);
         return;
       }
       for(const pattern of data.patterns){
@@ -282,6 +293,12 @@
         if(pattern.uncertainty) card.append(el('p',pattern.uncertainty,'small'));
         result.append(card);
       }
+      // Copy conclusions and source dates, not full private diary excerpts.
+      copyResult(resultSummary+'\n\n'+data.patterns.map(pattern=>
+        pattern.observation+'\nОснования: '+pattern.evidence.map(entry=>
+          sourceName(entry.source)+' '+prettyDate(entry.date)).join('; ')+
+        (pattern.uncertainty?'\nОграничение: '+pattern.uncertainty:'')
+      ).join('\n\n'));
     }catch(error){
       show('Не удалось выполнить анализ: '+error.message);
     }finally{

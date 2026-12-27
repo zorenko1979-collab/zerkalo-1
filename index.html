@@ -155,7 +155,16 @@ body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
 </style>
 <link rel="stylesheet" href="journal-design.css?v=3">
 <script src="chat-archive.js?v=1"></script>
-<style>#chatlog{overflow-anchor:none}</style>
+<style>
+#chatlog{overflow-anchor:none}
+#chatlog .zk-chat-copy{
+  flex:none;align-self:flex-start;min-height:40px;margin:-12px 0 0;padding:4px 8px;
+  color:var(--zk-muted,#bbb);border:0;background:transparent;border-radius:9px;font:inherit;
+  font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px
+}
+#chatlog .zk-chat-copy:focus-visible{outline:2px solid var(--zk-accent,#aacbb7);outline-offset:2px}
+#minimalPatterns .zk-analysis-copy{margin-top:10px;width:100%;background:transparent;color:var(--zk-accent);min-height:44px}
+</style>
 <style id="zk-hide-vercel-toolbar">
 /* Hide the hosting provider's preview-only overlay; leave application controls intact. */
 vercel-live-feedback { display: none !important; visibility: hidden !important; pointer-events: none !important; }
@@ -654,11 +663,44 @@ $('newConversation').onclick = () => {
   $('chatmessage').value = '';
   $('chatstatus').textContent = 'Новый разговор начат';
 };
+// A separate action keeps the reply text intact for voice playback and future analysis.
+function makeCopyButton(text,label='Копировать',className='zk-chat-copy'){
+  const b=document.createElement('button');
+  b.type='button';b.className=className;b.textContent=label;
+  b.setAttribute('aria-label',label==='Копировать'?'Скопировать ответ ЗЕРКАЛА':label);
+  b.onclick=async()=>{
+    let copied=false;
+    try{
+      if(navigator.clipboard?.writeText){
+        await navigator.clipboard.writeText(text);copied=true;
+      }
+    }catch(_){}
+    if(!copied){
+      const area=document.createElement('textarea');
+      const previous=document.activeElement;
+      area.value=text;area.readOnly=true;
+      area.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px;pointer-events:none';
+      document.body.append(area);
+      try{area.focus({preventScroll:true});area.select();area.setSelectionRange(0,area.value.length);copied=Boolean(document.execCommand('copy'));}catch(_){}
+      area.remove();
+      try{previous?.focus({preventScroll:true});}catch(_){}
+    }
+    if(copied){
+      b.textContent='Скопировано';
+      setTimeout(()=>{b.textContent=label;},1800);
+    }else{
+      prompt('Автоматическое копирование недоступно. Скопируй текст вручную:',text);
+    }
+  };
+  return b;
+}
+window.ZerkaloCopyButton=makeCopyButton;
 function chatBubble(kind,text){
   const element=document.createElement('div');
   element.className='bubble '+kind;
   element.textContent=text;
   $('chatlog').appendChild(element);
+  if(kind==='ai')$('chatlog').appendChild(makeCopyButton(text));
   return element;
 }
 // Scroll to the START of a new answer, not its end. Preserve position when reading older messages.
@@ -673,7 +715,7 @@ function alignReply(){
 window.ZerkaloChatScroll=Object.freeze({
   enter(){
     const log=$('chatlog');
-    if(!chatOpened&&!replyAnchor)replyAnchor=log.querySelector('.bubble.ai:last-child');
+    if(!chatOpened&&!replyAnchor)replyAnchor=Array.from(log.querySelectorAll('.bubble.ai')).pop()||null;
     chatOpened=true;
     if(replyAnchor)alignReply();
     else log.scrollTop=savedChatTop;
@@ -1715,7 +1757,7 @@ scrollChat();
   <script src="voice.js?v=2.23"></script>
   <script src="minimal-ui.js?v=journal-2"></script>
   <script src="diary-voice.js?v=journal-1"></script>
-  <script src="patterns-ui.js?v=4"></script>
+  <script src="patterns-ui.js?v=5"></script>
   <script src="diary-media.js?v=journal-1"></script>
   <script src="photo-analysis.js?v=2"></script>
 </body>
