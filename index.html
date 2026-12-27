@@ -158,6 +158,32 @@ body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
 /* Hide the hosting provider's preview-only overlay; leave application controls intact. */
 vercel-live-feedback { display: none !important; visibility: hidden !important; pointer-events: none !important; }
 </style>
+<style id="zk-welcome-style">
+#zkWelcome:not([open]){display:none!important}
+#zkWelcome{
+  position:fixed;inset:0;margin:0;width:100%;max-width:none;
+  height:100vh;height:100dvh;max-height:none;border:0;
+  padding:calc(env(safe-area-inset-top,0px) + 24px) clamp(20px,6vw,40px) calc(env(safe-area-inset-bottom,0px) + 24px);
+  background:#f7f4ed;color:#252d29;color-scheme:light;z-index:100;
+  overflow:auto;overscroll-behavior:contain;box-sizing:border-box;
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+#zkWelcome::backdrop{background:#f7f4ed}
+#zkWelcome .zk-welcome-content{max-width:440px;min-height:100%;margin:0 auto;display:flex;flex-direction:column;justify-content:center;gap:22px}
+#zkWelcome .zk-welcome-brand{display:flex;align-items:center;justify-content:center;gap:11px;font-size:15px;font-weight:650;letter-spacing:.23em}
+#zkWelcome .zk-welcome-brand img{height:50px;width:50px;border-radius:50%;object-fit:cover}
+#zkWelcome h1{font:400 clamp(28px,7vw,38px)/1.13 Georgia,"Times New Roman",serif;letter-spacing:-.6px;text-align:center;margin:0;color:#252d29}
+#zkWelcome .zk-welcome-intro{font-size:16px;line-height:1.55;text-align:center;margin:0;color:#454a41}
+#zkWelcome ul{list-style:none;padding:0;margin:0;display:grid;gap:16px}
+#zkWelcome li{display:flex;align-items:flex-start;gap:12px;font-size:15px;line-height:1.4}
+#zkWelcome li svg{width:25px;height:25px;flex:none;color:#344c40;margin-top:1px}
+#zkWelcome li strong{display:block;font-weight:650;margin:0 0 2px}
+#zkWelcome li span{display:block;color:#595b51}
+#zkWelcome .zk-welcome-note{margin:0;padding-top:14px;border-top:1px solid #dcd7cb;color:#626258;font-size:13px;line-height:1.5}
+#zkWelcomeStart{border:0;border-radius:30px;min-height:52px;padding:13px 24px;width:100%;font:600 16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#fffaf0;background:#344c40;cursor:pointer}
+#zkWelcomeStart:focus-visible{outline:3px solid #986040;outline-offset:3px}
+@media(max-height:650px){#zkWelcome .zk-welcome-content{gap:16px}#zkWelcome ul{gap:11px}}
+</style>
 </head>
 <body>
 <div id="bg" class="mode-image">
@@ -1669,6 +1695,36 @@ scrollChat();
   <script src="patterns-ui.js?v=3"></script>
   <script src="diary-media.js?v=journal-1"></script>
   <script src="photo-analysis.js?v=2"></script>
+<dialog id="zkWelcome" aria-labelledby="zkWelcomeTitle" aria-describedby="zkWelcomeIntro">
+  <div class="zk-welcome-content">
+    <div class="zk-welcome-brand"><img src="icons/zerkalo-logo.webp" alt="" width="50" height="50">ЗЕРКАЛО</div>
+    <h1 id="zkWelcomeTitle">Простой цифровой спутник жизни</h1>
+    <p id="zkWelcomeIntro" class="zk-welcome-intro">Место, где можно записывать мысли, сохранять моменты жизни, общаться и замечать закономерности в собственном опыте.</p>
+    <ul>
+      <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M3 7h4M3 12h4M3 17h4m10-9-5 5-1 3 3-1 5-5"/></svg><div><strong>Дневник</strong><span>Сохраняй важное.</span></div></li>
+      <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10a6 6 0 0 1-6 6H8l-4 3v-5a6 6 0 0 1-1-4 6 6 0 0 1 6-6h4a6 6 0 0 1 6 6Z"/><path d="M17 8h1a4 4 0 0 1 3 7v4l-3-2h-3"/></svg><div><strong>Собеседник</strong><span>Размышляй и обсуждай.</span></div></li>
+      <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1.5"/><rect x="2" y="17" width="6" height="5" rx="1.5"/><rect x="16" y="17" width="6" height="5" rx="1.5"/><path d="M12 7v5M5 17v-5h14v5"/></svg><div><strong>Закономерности</strong><span>Замечай то, что повторяется.</span></div></li>
+    </ul>
+    <p class="zk-welcome-note">Дневник хранится на твоём устройстве. При обращении к ИИ необходимые сообщения и выбранные данные передаются в OpenAI для обработки.</p>
+    <button id="zkWelcomeStart" type="button">Начать</button>
+  </div>
+</dialog>
+<script>
+(() => {
+  const key = 'zerkalo_welcome_seen_v1';
+  try { if (localStorage.getItem(key) === '1') return; } catch (_) {}
+  const dialog = document.getElementById('zkWelcome');
+  const start = document.getElementById('zkWelcomeStart');
+  dialog.addEventListener('cancel', event => event.preventDefault());
+  start.addEventListener('click', () => {
+    try { localStorage.setItem(key, '1'); } catch (_) {}
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+  });
+  if (typeof dialog.showModal === 'function') dialog.showModal();
+  else dialog.setAttribute('open', '');
+})();
+</script>
 </body>
 </html>
 
