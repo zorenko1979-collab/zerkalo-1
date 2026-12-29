@@ -128,3 +128,7 @@ body[data-design-theme="wallpaper"] .journal-heading,body[data-design-theme="wal
 body[data-design-theme="wallpaper"] #minimalNav,body[data-design-theme="wallpaper"] #minimalHead{background:var(--zk-panel)}
 @media(max-width:350px){#diaryComposer{padding:7px;gap:3px}#minimalDiary #save{padding:9px 10px}#minimalDiary #voice,#minimalDiary #diaryAttach{min-width:42px}#minimalDiary #cancel{width:28px}#minimalHead{min-height:58px}#minimalNav button{font-size:10px}}
 @media(max-height:480px){#minimalHead{min-height:48px;padding:2px 4px}.journal-heading{padding-bottom:6px}#journalDate{display:none}.journal-heading h1{font-size:25px}#minimalNav button{min-height:42px;gap:0}#minimalNav button svg{width:19px;height:19px}#minimalDiary #input{height:48px}}
+
+/* Localized decorative AI message label. */
+html[lang="uk"] #stage .bubble.ai::before{content:"ДЗЕРКАЛО"}
+html[lang="en"] #stage .bubble.ai::before{content:"MIRROR"}

@@ -120,8 +120,8 @@
       btn.disabled = running.has(id);
 
       if (analysis !== undefined) {
-        box.querySelector('.photo-ai-result').textContent =
-          analysis ? 'Наблюдение ИИ: ' + analysis : '';
+        const output=box.querySelector('.photo-ai-result');output.replaceChildren();
+        if(analysis){const original=document.createElement('span');original.dataset.zkRaw='';original.textContent=analysis;output.append('Наблюдение ИИ: ',original);}
 
         btn.textContent = analysis
           ? 'Повторить анализ фото'
@@ -160,7 +160,8 @@
 
       const body = JSON.stringify({
         image,
-        consent: true
+        consent: true,
+        interfaceLanguage:window.ZerkaloI18n.lang()
       });
 
       const request = code => fetch('/api/chat/photo', {

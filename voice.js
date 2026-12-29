@@ -658,7 +658,7 @@ body.voice-on #voicebar{display:flex}
       <label for="vPause">Пауза перед отправкой</label>
       <select id="vPause">${PAUSES.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>
       <div class="hint">Сколько молчать, чтобы фраза ушла. Длиннее — можно подумать посреди фразы.${IOS ? ' На iPhone в бесплатном режиме пауза короткая: так работает распознавание Safari.' : ''}</div>`;
-    pane.insertBefore(card, pane.firstChild);
+    const languageCard=pane.querySelector('.zk-language-card'); if(languageCard)languageCard.after(card);else pane.insertBefore(card,pane.firstChild);
     const hint = () => {
       card.querySelectorAll('[data-vmode]').forEach(b => b.classList.toggle('active', b.dataset.vmode === S.mode));
       card.querySelector('[data-vmode=quality]').disabled = !PAID_OK;

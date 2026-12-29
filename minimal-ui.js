@@ -37,7 +37,7 @@
   diary.id='minimalDiary';diary.className='minimalPage';
   diary.innerHTML='<header class="journal-heading"><div id="journalDate"></div><h1>Мой дневник</h1></header><div id="diaryTimeline" aria-label="Записи дневника"></div><div id="diaryComposer"></div>';
   app.insertBefore(diary,$('stage'));
-  $('journalDate').textContent=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+  const updateDate=()=>{$('journalDate').textContent=new Date().toLocaleDateString(window.ZerkaloI18n.locale(),{weekday:'long',day:'numeric',month:'long'});};updateDate();document.addEventListener('zerkalo:language',updateDate);
   $('diaryTimeline').append($('entries'));
   $('entries').hidden=false;
   $('input').placeholder='Что сейчас у тебя в голове?';
@@ -83,7 +83,7 @@
   dataStatus.className='status';dataStatus.setAttribute('role','status');
   $('paneRecords').append(dataStatus);
   const syncStatus=()=>{
-    const t=$('status').textContent;
+    const t=window.ZerkaloI18n.sourceText($('status'));
     if(document.body.dataset.minimalTab==='patterns') $('minimalPatternStatus').textContent=t;
     dataStatus.textContent=t;
   };
@@ -96,7 +96,7 @@
   const tabs=[['diary','Дневник'],['chat','Собеседник'],['patterns','Закономерности']];
   function select(tab){
     if(document.body.dataset.minimalTab==='diary'&&tab!=='diary'&&$('voice').getAttribute('aria-pressed')==='true'){
-      if(!/^Завершаю/.test($('status').textContent)) $('voice').click();
+      if(!/^Завершаю/.test(window.ZerkaloI18n.sourceText($('status')))) $('voice').click();
       return;
     }
     if(tab!=='chat'&&document.body.classList.contains('voice-on'))$('voiceStop')?.click();

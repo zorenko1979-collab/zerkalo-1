@@ -1,5 +1,6 @@
 (() => {
   // Refuse oversized periods explicitly rather than silently discarding older records.
+  const tr=window.ZerkaloI18n.t;
   const MAX_ENTRIES = 500;
   const MAX_TEXT = 120000;
   const validTime = t => t !== null && t !== undefined && t !== '' &&
@@ -31,7 +32,30 @@
     return periods;
   }
 
+  function parseOtherLanguages(message,now){
+    const q=message.toLowerCase();
+    const en=/\b(compare|comparison|patterns?|analyse|analyze|changes?|recurr|trend)\b/.test(q);
+    const uk=/закономірност|порівн|зістав|проаналіз|аналіз|повторю|змін(и|илось|илися)/.test(q);
+    if(!en&&!uk)return null;
+    const temporal=en?/\b(previous|earlier|prior|before|past|changes?|versus)\b/.test(q):/попередн|раніш|минул|змін|проти/.test(q);
+    const compareVerb=en?/\b(compare|comparison|changes?|versus)\b/.test(q):/порівн|зістав|змін/.test(q);
+    const source=en?/\b(journal|diary|conversation|messages?)\b/.test(q):/щоденник|розмов|спілкуван|повідомлен/.test(q);
+    const compare=compareVerb&&(!source||temporal);
+    if(en?/\b(all time|entire (history|period)|all (my )?(entries|records))\b/.test(q):/за\s+весь\s+час|за\s+весь\s+період|усі\s+записи|всі\s+записи|всю\s+історію/.test(q)){
+      return compare&&temporal?null:range('all',1,false,now);
+    }
+    const m=en?q.match(/\b(?:last|past|previous|over the last)\s+(?:(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+)?(days?|weeks?|months?)\b/):q.match(/(?:останн[а-яіїєґ]*|минул[а-яіїєґ]*|за)\s+(?:(\d{1,3}|один|одну|два|дві|три|чотири|п'ять|шість|сім|вісім|дев'ять|десять|дванадцять)\s+)?(день|дні|днів|тиж[а-яіїєґ]*|місяц[а-яіїєґ]*)/);
+    if(!m)return null;
+    if((en?/\b(?:with|and|versus|to)\s+(?:(?:the|last|previous)\s+)*\d+\s+(days?|weeks?|months?)\b/:/(?:з|і|та|проти)\s+(?:останн[а-яіїєґ]*|попередн[а-яіїєґ]*)?\s*\d+\s+(?:дн[а-яіїєґ]*|тиж[а-яіїєґ]*|місяц[а-яіїєґ]*)/).test(q.slice(m.index+m[0].length)))return null;
+    const words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12,один:1,одну:1,два:2,дві:2,три:3,чотири:4,"п'ять":5,шість:6,сім:7,вісім:8,"дев'ять":9,десять:10,дванадцять:12};
+    let n=m[1]?(words[m[1]]||Number(m[1])):1;
+    const unit=/^(month|місяц)/.test(m[2])?'month':'day';
+    if(/^(week|тиж)/.test(m[2]))n*=7;
+    return Number.isInteger(n)&&n>=1&&n<=(unit==='month'?12:366)?range(unit,n,compare,now):null;
+  }
   function parse(message, now = new Date()) {
+    const localized = parseOtherLanguages(message,now);
+    if(localized)return localized;
     const q = message.toLowerCase().replace(/ё/g,'е');
     const comparisonVerb = /сравн|сопостав|(?:что|как) (?:изменил|поменял)|разниц/.test(q);
     const analysisIntent = /закономерност|анализ|повторя|динамик/.test(q);
@@ -57,36 +81,36 @@
 
   const indexOfPeriod = (t, periods) => periods.findIndex(p =>
     (p.start === null || Number(t) >= p.start) && Number(t) < p.end);
-  const prettyDate = t => new Date(t).toLocaleDateString('ru-RU');
-  const periodLabel = p => p.start === null ? 'Всё время' :
+  const prettyDate = t => new Date(t).toLocaleDateString(window.ZerkaloI18n.locale());
+  const periodLabel = p => p.start === null ? tr('Всё время') :
     prettyDate(p.start) + ' — ' + prettyDate(p.end-1);
   const counts = (notes, periods) => periods.map((p,i) =>
     notes.filter(e => indexOfPeriod(e.t,periods) === i).length);
-  const sourceName = source => source==='chat'?'Собеседник':'Дневник';
+  const sourceName = source => source==='chat'?tr('Собеседник'):tr('Дневник');
   const sourceCounts = notes => ({
     diary:notes.filter(n=>n.source!=='chat').length,
     chat:notes.filter(n=>n.source==='chat').length
   });
   const summary = (notes, periods) => periods.map((p,i)=>{
     const c=sourceCounts(notes.filter(e=>indexOfPeriod(e.t,periods)===i));
-    return (periods.length===2?(i?'Предыдущий: ':'Текущий: '):'')+
-      periodLabel(p)+' · дневник: '+c.diary+' · сообщения: '+c.chat;
+    return (periods.length===2?(i?tr('Предыдущий: '):tr('Текущий: ')):'')+
+      periodLabel(p)+' · '+tr('дневник: ')+c.diary+' · '+tr('сообщения: ')+c.chat;
   }).join('\n');
   const undatedNote = n => n>0?
-    '\nСтарые сообщения без дат сохранены, но не участвуют в анализе по времени.':'';
+    '\n'+tr('Старые сообщения без дат сохранены, но не участвуют в анализе по времени.'):'';
   const consentText = notes => {
     const c=sourceCounts(notes);
-    return 'Передать выбранные данные в OpenAI для анализа?\nДневник: '+c.diary+'; твои сообщения из Собеседника: '+c.chat+'.\nИсходные записи не изменятся. Запрос использует платный API.';
+    return tr('Передать выбранные данные в OpenAI для анализа?')+'\n'+tr('Дневник: ')+c.diary+'; '+tr('твои сообщения из Собеседника: ')+c.chat+'.\n'+tr('Исходные записи не изменятся. Запрос использует платный API.');
   };
 
   function issue(notes, periods) {
     if (notes.length > MAX_ENTRIES || notes.reduce((n,e)=>n+e.text.length,0)>MAX_TEXT)
-      return 'Слишком много данных для одного анализа (максимум 500 записей и сообщений, 120 000 символов). Выбери меньший период. История сохранена без сокращения.';
+      return tr('Слишком много данных для одного анализа (максимум 500 записей и сообщений, 120 000 символов). Выбери меньший период. История сохранена без сокращения.');
     const n = counts(notes,periods);
     if (periods.length === 2 && n.some(x=>x<2) && n[0]<3)
-      return 'Пока мало записей для сравнения. Выбери более длинный период, чтобы я мог заметить изменения.\n' + summary(notes,periods);
+      return tr('Пока мало записей для сравнения. Выбери более длинный период, чтобы я мог заметить изменения.')+'\n'+summary(notes,periods);
     if (notes.length < 3)
-      return 'Пока мало данных: '+notes.length+' записей и сообщений. Нужно хотя бы три.\n'+summary(notes,periods);
+      return tr('Пока мало данных: '+notes.length+' записей и сообщений. Нужно хотя бы три.')+'\n'+summary(notes,periods);
     return '';
   }
 
@@ -126,6 +150,7 @@
   async function request(notes, periods, question = '', canSend = () => true) {
     const body = JSON.stringify({
       entries:notes, consent:true, periods, question:question.slice(0,1500),
+      interfaceLanguage:window.ZerkaloI18n.lang(),
       timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone
     });
     const send = code => {
@@ -158,35 +183,35 @@
       intro=countsByPeriod[1]<3||countsByPeriod[0]>2*countsByPeriod[1]
         ? 'За текущий период у меня '+countsByPeriod[0]+' записей и сообщений, а за предыдущий — '+countsByPeriod[1]+'. По ним пока нельзя уверенно сказать, что изменилось.'
         : 'Я пока не вижу изменения между этими периодами, которое мог бы подтвердить твоими записями.';
-      if(!fresh.length)intro+=' Попробуй взять более длинный период.';
+      intro=tr(intro); if(!fresh.length)intro+=' '+tr('Попробуй взять более длинный период.');
     }else if(!insights.length){
       intro='Пока не вижу связи, которую могу подтвердить. Попробуй выбрать более длинный период или вернуться к анализу, когда накопится больше наблюдений.';
     }else if(comparison&&Math.max(...countsByPeriod)>2*Math.min(...countsByPeriod)){
       intro='В этих периодах очень разное количество записей, поэтому сравнение пока предварительное.';
     }
-    return {insights:insights.length?insights:fresh,fresh:fresh.length>0,intro};
+    return {insights:insights.length?insights:fresh,fresh:fresh.length>0,intro:tr(intro)};
   }
   function formatFinding(p){
     const evidence=[...new Set(p.evidence.map(e=>sourceName(e.source)+' '+prettyDate(e.date)))].join('; ');
     return (p.title?p.title+'\n':'')+p.observation+
-      (p.uncertainty?'\nЧто пока неясно: '+p.uncertainty:'')+
+      (p.uncertainty?'\n'+tr('Что пока неясно: ')+p.uncertainty:'')+
       (p.reflection?'\n'+p.reflection:'')+
-      '\nОснования: '+evidence;
+      '\n'+tr('Основания: ')+evidence;
   }
   function analysisText(data,notes,periods,undated){
     const view=unpack(data,notes,periods);
     return [summary(notes,periods)+undatedNote(undated),
-      view.intro,view.fresh?'Что я замечаю сейчас (не сравнение с прошлым)':'',
+      tr(view.intro),view.fresh?tr('Что я замечаю сейчас (не сравнение с прошлым)'):'',
       ...view.insights.map(formatFinding)].filter(Boolean).join('\n\n');
   }
   async function analyseChat(message, entries, periods) {
-    if (!allowed()) return 'Для анализа дневника в разговоре включи «Доступ ИИ к дневнику и медиа» в настройках. Можно также запустить анализ отдельно во вкладке «Закономерности».';
+    if (!allowed()) return tr('Для анализа дневника в разговоре включи «Доступ ИИ к дневнику и медиа» в настройках. Можно также запустить анализ отдельно во вкладке «Закономерности».');
     const {notes,undated} = await snapshot(entries,periods,true,allowed);
     const problem = issue(notes,periods);
     if (problem) return problem+undatedNote(undated);
-    if(sourceCounts(notes).chat>0&&!confirm(consentText(notes)))return 'Анализ отменён.';
+    if(sourceCounts(notes).chat>0&&!confirm(consentText(notes)))return tr('Анализ отменён.');
     const data = await request(notes,periods,message,allowed);
-    if (!data) return 'Анализ отменён.';
+    if (!data) return tr('Анализ отменён.');
     return analysisText(data,notes,periods,undated);
   }
 
@@ -237,14 +262,15 @@
     card.style.whiteSpace='pre-line';
     result.replaceChildren(card);
   }
-  function refresh(){
+  function refresh(reset=true){
     if(period.value==='all') compare.checked=false;
     compare.disabled=period.value==='all';
     rangeInfo.textContent=selectedPeriods().map((p,i)=>
-      (compare.checked?(i?'Предыдущий: ':'Текущий: '):'')+periodLabel(p)).join('\n');
+      (compare.checked?(i?tr('Предыдущий: '):tr('Текущий: ')):'')+periodLabel(p)).join('\n');
     button.textContent=compare.checked?'Сравнить периоды':'Найти закономерности';
-    result.replaceChildren();
+    if(reset)result.replaceChildren();
   }
+  document.addEventListener('zerkalo:language',()=>refresh(false));
   period.addEventListener('change',refresh);
   compare.addEventListener('change',refresh);
   refresh();
@@ -298,10 +324,10 @@
         details.append(el('summary','На чём основано'));
         for(const entry of pattern.evidence){
           const source=el('div','','card');
-          const group=periods.length===2&&!view.fresh?(indexOfPeriod(Date.parse(entry.date),periods)===1?'Предыдущий · ':'Текущий · '):'';
-          source.append(el('div',group+sourceName(entry.source)+' · '+new Date(entry.date).toLocaleString('ru-RU'),'date'));
+          const group=periods.length===2&&!view.fresh?(indexOfPeriod(Date.parse(entry.date),periods)===1?tr('Предыдущий · '):tr('Текущий · ')):'';
+          source.append(el('div',group+sourceName(entry.source)+' · '+new Date(entry.date).toLocaleString(window.ZerkaloI18n.locale()),'date'));
           const quote=el('div',entry.text);
-          quote.style.whiteSpace='pre-wrap';
+          quote.style.whiteSpace='pre-wrap'; quote.dataset.zkRaw='';
           source.append(quote);
           details.append(source);
         }

@@ -12,6 +12,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>ЗЕРКАЛО — цифровой спутник жизни</title>
+<script src="i18n.js?v=1"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -153,7 +154,7 @@ body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
 #memoryStatus{flex:none;margin:2px 0;padding:2px 6px;min-height:0;color:#fff;text-shadow:0 1px 4px #000,0 0 8px #000;font-size:12px}
 #memoryStatus:empty{display:none}
 </style>
-<link rel="stylesheet" href="journal-design.css?v=4">
+<link rel="stylesheet" href="journal-design.css?v=i18n-1">
 <script src="chat-archive.js?v=1"></script>
 <style>
 #chatlog{overflow-anchor:none}
@@ -208,6 +209,14 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
 #zkWelcome li span{display:block;color:#595b51}
 #zkWelcome .zk-welcome-note{margin:0;padding-top:14px;border-top:1px solid #dcd7cb;color:#626258;font-size:13px;line-height:1.5}
 #zkWelcomeStart{border:0;border-radius:30px;min-height:52px;padding:13px 24px;width:100%;font:600 16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#fffaf0;background:#344c40;cursor:pointer}
+.zk-language{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.zk-language button{border:1px solid #c8c8be;border-radius:18px;padding:10px 12px;color:inherit;background:transparent;min-height:40px;flex:1 1 auto;font:600 14px/1.3 system-ui;cursor:pointer}
+.zk-language button.active,.zk-language button[aria-pressed="true"]{background:#344c40!important;color:#fffaf0!important;border-color:#344c40!important}
+.zk-language button:focus-visible,.zk-support summary:focus-visible{outline:2px solid #986040;outline-offset:2px}
+#zkWelcome .zk-language{margin:0}
+.zk-language-card h3{margin:0 0 10px}
+.zk-support summary{cursor:pointer;font-weight:600;min-height:32px;line-height:32px}
+.zk-support p{margin:8px 0 0;line-height:1.5}
 #zkWelcomeStart:focus-visible{outline:3px solid #986040;outline-offset:3px}
 @media(max-height:650px){#zkWelcome .zk-welcome-content{gap:16px}#zkWelcome ul{gap:11px}}
 
@@ -255,6 +264,7 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
       <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1.5"/><rect x="2" y="17" width="6" height="5" rx="1.5"/><rect x="16" y="17" width="6" height="5" rx="1.5"/><path d="M12 7v5M5 17v-5h14v5"/></svg><div><strong>Закономерности</strong><span>Замечай то, что раньше ускользало от внимания.</span></div></li>
     </ul>
     <p class="zk-welcome-note">Дневник хранится на твоём устройстве. При обращении к ИИ необходимые сообщения и выбранные данные передаются в OpenAI для обработки.</p>
+    <div class="zk-language" role="group" aria-label="Язык интерфейса"><button type="button" data-zk-lang="ru" aria-pressed="false" lang="ru">Русский</button><button type="button" data-zk-lang="uk" aria-pressed="false" lang="uk">Українська</button><button type="button" data-zk-lang="en" aria-pressed="false" lang="en">English</button></div>
     <button id="zkWelcomeStart" type="button">Начать</button>
   </div>
 </dialog>
@@ -431,6 +441,7 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
 
     <!-- ===== Настройки ЗЕРКАЛА (перенесено без изменений) ===== -->
     <div class="pane" id="paneSettings">
+      <section class="card zk-language-card"><h3>Язык интерфейса</h3><div class="zk-language" role="group" aria-label="Язык интерфейса"><button type="button" data-zk-lang="ru" aria-pressed="false" lang="ru">Русский</button><button type="button" data-zk-lang="uk" aria-pressed="false" lang="uk">Українська</button><button type="button" data-zk-lang="en" aria-pressed="false" lang="en">English</button></div></section>
       
   <div class="card">
   <label class="switch">
@@ -513,6 +524,7 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
         Сохранять профили на этом устройстве
       </label>
       <button id="newConversation" type="button">➕ Новый разговор</button>
+      <details class="card zk-support"><summary>Поддержать ЗЕРКАЛО</summary><p class="note">Поддержка проекта добровольная и помогает его развивать.</p><p class="note">Ссылка для добровольной поддержки пока не подключена.</p></details>
     </div>
 
     <!-- ===== Записи и инструменты (перенесено без изменений) ===== -->
@@ -582,10 +594,8 @@ $('showExperience').onclick = () => {
     const row = document.createElement('div');
     row.className = 'card';
 
-    row.textContent =
-      (i + 1) + '. ' + item.note +
-      ' | ' + item.date +
-      ' | ' + (item.status === 'confirmed' ? 'Подтверждено' : 'Не проверено');
+    const note=document.createElement('span'); note.dataset.zkRaw=''; note.textContent=(i+1)+'. '+item.note+' | '+item.date+' | ';
+    row.append(note, item.status === 'confirmed' ? 'Подтверждено' : 'Не проверено');
 
   const remove = document.createElement('button');
 remove.type = 'button';
@@ -716,7 +726,7 @@ $('individualityStatus').textContent =
       saveProfiles();
     };
 
-    row.append(check, ' ' + item.name + ' ', remove);
+    const name=document.createElement('span'); name.dataset.zkRaw=''; name.textContent=' '+item.name+' '; row.append(check,name,remove);
     list.appendChild(row);
   });
   }
@@ -1029,6 +1039,7 @@ const sendRequest = (code = '') => fetch('/api/chat', {
   },
   body: JSON.stringify({
     message,
+    interfaceLanguage:window.ZerkaloI18n.lang(),
     history: chatHistory.slice(-12).map(({role,content})=>({role,content})),
     personalMemory: memorySnapshot.map(item => item.note),
     diaryAccess: $('diaryAccess')?.checked === true,
@@ -1141,10 +1152,10 @@ function render(scrollEnd=false){
   const today=new Date();
   const yesterday=new Date(today);
   yesterday.setDate(yesterday.getDate()-1);
-  const dayKey=d=>d.toLocaleDateString('ru-RU');
+  const dayKey=d=>d.toLocaleDateString(window.ZerkaloI18n.locale());
   const label=d=>{
-    const prefix=dayKey(d)===dayKey(today)?'Сегодня, ':dayKey(d)===dayKey(yesterday)?'Вчера, ':'';
-    return prefix+d.toLocaleDateString('ru-RU',{day:'numeric',month:'long',...(d.getFullYear()!==today.getFullYear()?{year:'numeric'}:{})});
+    const prefix=dayKey(d)===dayKey(today)?window.ZerkaloI18n.t('Сегодня, '):dayKey(d)===dayKey(yesterday)?window.ZerkaloI18n.t('Вчера, '):'';
+    return prefix+d.toLocaleDateString(window.ZerkaloI18n.locale(),{day:'numeric',month:'long',...(d.getFullYear()!==today.getFullYear()?{year:'numeric'}:{})});
   };
   let prev='';
   const sorted=entries.map((e,i)=>({e,i})).sort((a,b)=>Number(a.e.t)-Number(b.e.t)||a.i-b.i);
@@ -1154,9 +1165,9 @@ function render(scrollEnd=false){
     const heading=day!==prev?`<h3 class="diary-day">${esc(label(d))}</h3>`:'';
     prev=day;
     return heading+`<article class="card diary-entry">
-      <time class="date diary-time">${esc(d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}))}</time>
+      <time class="date diary-time">${esc(d.toLocaleTimeString(window.ZerkaloI18n.locale(),{hour:'2-digit',minute:'2-digit'}))}</time>
       <div class="diary-content">
-        ${e.text?`<div style="white-space:pre-wrap">${esc(e.text)}</div>`:''}
+        ${e.text?`<div data-zk-raw style="white-space:pre-wrap">${esc(e.text)}</div>`:''}
         ${e.photoId?`<div data-photo-id="${esc(e.photoId)}"></div>`:''}
         <button type="button" data-delete-entry="${i}">Удалить</button>
       </div>
@@ -1206,7 +1217,7 @@ function formatEntries(){
   return 'ЗЕРКАЛО 1 — ЗАПИСИ ДЛЯ АНАЛИЗА\n'+
     'Количество записей: '+entries.length+'\n\n'+
     entries.map((e,i)=>
-      `${i+1}. ${new Date(Number(e.t)).toLocaleString('ru-RU')}\n${e.text}`
+      `${i+1}. ${new Date(Number(e.t)).toLocaleString(window.ZerkaloI18n.locale())}\n${e.text}`
     ).join('\n\n');
 }
 
@@ -1431,6 +1442,7 @@ $('clear').onclick=()=>{
 
 load();
 render();
+document.addEventListener('zerkalo:language',()=>render(false));
   
 chatHistory.forEach(item=>{
   chatBubble(
@@ -1739,7 +1751,7 @@ $('hideStatus').onchange=e=>{ui.hideStatus=e.target.checked;saveUi();applyText()
 // Ошибки показываем даже при скрытой служебной надписи
 (function(){
   const st=$('chatstatus');
-  const check=()=>st.classList.toggle('is-alert',/^Не удалось|ошибк/i.test(st.textContent.trim()));
+  const check=()=>st.classList.toggle('is-alert',/^Не удалось|ошибк/i.test(window.ZerkaloI18n.sourceText(st).trim()));
   new MutationObserver(check).observe(st,{childList:true,characterData:true,subtree:true});
   check();
 })();
@@ -1896,12 +1908,12 @@ fitViewport();
 scrollChat();
 })();
 </script>
-  <script src="voice.js?v=2.23"></script>
-  <script src="minimal-ui.js?v=journal-2"></script>
+  <script src="voice.js?v=2.24-i18n"></script>
+  <script src="minimal-ui.js?v=journal-3"></script>
   <script src="diary-voice.js?v=journal-1"></script>
-  <script src="patterns-ui.js?v=6"></script>
+  <script src="patterns-ui.js?v=7"></script>
   <script src="diary-media.js?v=journal-1"></script>
-  <script src="photo-analysis.js?v=2"></script>
+  <script src="photo-analysis.js?v=3"></script>
 
 </body>
 </html>
