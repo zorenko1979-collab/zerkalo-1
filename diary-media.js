@@ -15,7 +15,7 @@
 
   function openDB() {
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB, 1);
+      const req = indexedDB.open(window.ZerkaloStorage.dbName(DB), 1);
 
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains(STORE)) {

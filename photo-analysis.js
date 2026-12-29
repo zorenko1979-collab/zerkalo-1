@@ -6,7 +6,7 @@
 
   function openDB() {
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open('zerkalo_diary_media', 1);
+      const req = indexedDB.open(window.ZerkaloStorage.dbName('zerkalo_diary_media'), 1);
 
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains('photos')) {
@@ -164,31 +164,17 @@
         interfaceLanguage:window.ZerkaloI18n.lang()
       });
 
-      const request = code => fetch('/api/chat/photo', {
+      const request = () => window.ZerkaloAccount.request('/api/chat/photo', {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
         headers: {
-          'Content-Type': 'application/json',
-          ...(code ? {
-            'X-Zerkalo-Access-Code': code
-          } : {})
+          'Content-Type': 'application/json'
         },
         body
       });
 
-      let response = await request('');
-
-      if (response.status === 401) {
-        const code = (
-          prompt('Введи код доступа ЗЕРКАЛА') || ''
-        ).trim();
-
-        if (!code) throw new Error('Анализ отменён');
-
-        response = await request(code);
-      }
-
+      const response = await request();
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {

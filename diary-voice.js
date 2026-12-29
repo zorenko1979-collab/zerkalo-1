@@ -20,7 +20,7 @@
     let lang = 'auto';
     try {
       lang = JSON.parse(
-        localStorage.getItem('zerkalo_voice_v1') || '{}'
+        window.ZerkaloStorage.getItem('zerkalo_voice_v1') || '{}'
       ).lang || 'auto';
     } catch(e) {}
 

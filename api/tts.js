@@ -22,7 +22,7 @@ function mockWav(seconds) {
 
 module.exports = async (req, res) => {
   const cfg = v.config();
-  if (!v.guard(req, res, cfg)) return;
+  if (!await v.guard(req, res, cfg)) return;
 
   const body = await v.readJson(req, 20000).catch(() => ({}));
   const text = String(body.text || '').trim().slice(0, 1200);
@@ -62,3 +62,4 @@ module.exports = async (req, res) => {
     return v.send(res, 502, { code: 'upstream', reason: e.status ? 'openai_' + e.status : e.name, error: 'Сервис озвучки не ответил' });
   }
 };
+

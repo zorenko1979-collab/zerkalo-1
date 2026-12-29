@@ -1,9 +1,7 @@
 
 
-import { createHash, timingSafeEqual, createHmac } from "node:crypto";
+import accountAuth from "../lib/account-auth.js";
 import { experienceProfiles } from "../lib/experience.js";
-const digest = value =>
-  createHash("sha256").update(value).digest();
 
 // Compare exact notes after harmless formatting normalization.
 const normalizeNote = value => value.normalize("NFC")
@@ -20,46 +18,9 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Метод не поддерживается" });
   }
 
-  const key = process.env.OPENAI_API_KEY;
-  const accessCode = process.env.ZERKALO_ACCESS_CODE;
-
-  if (!key || !accessCode || accessCode.length < 20) {
-    return res.status(503).json({ error: "Сервер не настроен" });
-  }
-
-  const supplied = req.headers["x-zerkalo-access-code"];
-
-const sign = expires =>
-  createHmac("sha256", accessCode)
-    .update("zerkalo-session-v1:" + expires)
-    .digest("hex");
-
-const session = (req.headers.cookie || "").match(
-  /(?:^|;\s*)zerkalo_session=(\d{13})\.([a-f0-9]{64})(?:;|$)/
-);
-
-const sessionOK =
-  session &&
-  Number(session[1]) > Date.now() &&
-  timingSafeEqual(digest(session[2]), digest(sign(session[1])));
-
-if (!sessionOK) {
-  if (
-    typeof supplied !== "string" ||
-    !timingSafeEqual(digest(supplied), digest(accessCode))
-  ) {
-    return res.status(401).json({ error: "Неверный код доступа" });
-  }
-
-  const expires = Date.now() + 30 * 24 * 60 * 60 * 1000;
-
-  res.setHeader(
-    "Set-Cookie",
-    `zerkalo_session=${expires}.${sign(expires)}; HttpOnly; Secure; SameSite=Strict; Path=/api/chat; Max-Age=2592000`
-  );
-}
-  
-
+  if (!await accountAuth.requireAccount(req,res)) return;
+  const key=process.env.OPENAI_API_KEY;
+  if(!key)return res.status(503).json({error:"Сервер не настроен"});
   
 const {
   message,

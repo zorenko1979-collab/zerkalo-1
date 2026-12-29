@@ -153,19 +153,14 @@
       interfaceLanguage:window.ZerkaloI18n.lang(),
       timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone
     });
-    const send = code => {
+    const send = () => {
       if (!canSend()) throw new Error('Доступ к дневнику отключён.');
-      return fetch('/api/chat/patterns',{
+      return window.ZerkaloAccount.request('/api/chat/patterns',{
         method:'POST',credentials:'same-origin',cache:'no-store',
-        headers:{'Content-Type':'application/json',...(code?{'X-Zerkalo-Access-Code':code}:{})},body
+        headers:{'Content-Type':'application/json'},body
       });
     };
-    let response = await send('');
-    if (response.status === 401) {
-      const code = (prompt('Введи код доступа ЗЕРКАЛА') || '').trim();
-      if (!code) return null;
-      response = await send(code);
-    }
+    const response = await send();
     const data = await response.json().catch(()=>({}));
     if (!response.ok) throw new Error(data.error || 'Сервер не ответил');
     if (!Array.isArray(data.patterns)) throw new Error('Некорректный ответ сервера');
@@ -278,7 +273,7 @@
   async function analyse(){
     let entries;
     try{
-      entries=JSON.parse(localStorage.getItem('zerkalo1_entries')||'[]');
+      entries=JSON.parse(window.ZerkaloStorage.getItem('zerkalo1_entries')||'[]');
       if(!Array.isArray(entries)) throw new Error();
     }catch(_){
       show('Не удалось прочитать дневник. Записи не изменены.');

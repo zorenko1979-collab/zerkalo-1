@@ -6,6 +6,35 @@
   let language='ru';
   try { const saved=localStorage.getItem(KEY); if(LANGS.includes(saved))language=saved; }catch(_){}
   const rows=`
+Войди в ЗЕРКАЛО|Увійди в ДЗЕРКАЛО|Sign in to MIRROR
+Введи email, чтобы получить одноразовый код. Пароль не нужен.|Введи email, щоб отримати одноразовий код. Пароль не потрібен.|Enter your email to receive a one-time code. No password needed.
+Электронная почта|Електронна пошта|Email
+Получить код|Отримати код|Get code
+Код из письма|Код з листа|Code from the email
+Войти|Увійти|Sign in
+Изменить email|Змінити email|Change email
+Отправить код ещё раз|Надіслати код ще раз|Resend code
+Проверяю вход…|Перевіряю вхід…|Checking sign-in…
+Дневник и переписка хранятся на этом устройстве отдельно для каждого аккаунта. При обращении к ИИ выбранные данные передаются в OpenAI. Смена телефона требует резервной копии.|Щоденник і розмови зберігаються на цьому пристрої окремо для кожного облікового запису. Під час звернення до ШІ вибрані дані передаються в OpenAI. Зміна телефону потребує резервної копії.|Your journal and conversations stay on this device, separately for each account. When using AI, selected data is sent to OpenAI. Back up your records before changing phones.
+Мой аккаунт|Мій обліковий запис|My account
+Тестовый доступ. Пробный период ещё не запущен.|Тестовий доступ. Пробний період ще не розпочато.|Test access. The trial has not started yet.
+Выйти из аккаунта|Вийти з облікового запису|Sign out
+Не удалось выйти. Попробуй снова.|Не вдалося вийти. Спробуй ще раз.|Couldn't sign out. Try again.
+Регистрация ещё не подключена.|Реєстрацію ще не підключено.|Registration is not connected yet.
+Отправляю код…|Надсилаю код…|Sending code…
+Код отправлен. Проверь почту и папку «Спам».|Код надіслано. Перевір пошту та папку «Спам».|Code sent. Check your email and spam folder.
+Проверяю код…|Перевіряю код…|Verifying code…
+Введи правильный адрес электронной почты.|Введи правильну адресу електронної пошти.|Enter a valid email address.
+Регистрация пока доступна только приглашённым тестировщикам.|Реєстрація поки доступна лише запрошеним тестувальникам.|Registration is currently limited to invited testers.
+Подожди перед повторным запросом кода.|Зачекай перед повторним запитом коду.|Please wait before requesting another code.
+Не удалось отправить код. Попробуй позже.|Не вдалося надіслати код. Спробуй пізніше.|Couldn't send the code. Try again later.
+Проверь адрес и код.|Перевір адресу та код.|Check the address and code.
+Не удалось выполнить вход. Проверь код или попробуй позже.|Не вдалося увійти. Перевір код або спробуй пізніше.|Couldn't sign in. Check the code or try later.
+Сервис входа временно недоступен|Сервіс входу тимчасово недоступний|Sign-in service temporarily unavailable
+Нет связи с сервером. Попробуй позже.|Немає зв'язку із сервером. Спробуй пізніше.|Cannot reach the server. Try again later.
+Войди в свой аккаунт|Увійди до свого облікового запису|Sign in to your account
+Регистрация пока не настроена или сервис недоступен|Реєстрацію ще не налаштовано або сервіс недоступний|Registration is not configured or the service is unavailable
+Аккаунт изменился. Войди снова.|Обліковий запис змінився. Увійди знову.|Account changed. Sign in again.
 Дневник:|Щоденник:|Journal:
 твои сообщения из Собеседника:|твої повідомлення зі Співрозмовника:|your Companion messages:
 Исходные записи не изменятся. Запрос использует платный API.|Початкові записи не зміняться. Запит використовує платний API.|Original entries remain unchanged. This request uses a paid API.

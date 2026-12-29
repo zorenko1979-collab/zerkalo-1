@@ -12,7 +12,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>ЗЕРКАЛО — цифровой спутник жизни</title>
-<script src="i18n.js?v=1"></script>
+<style>html:not([data-account-ready]) body{visibility:hidden!important}</style>
+<script src="/api/account?op=context"></script>
+<script src="/account-client.js?v=1"></script>
+<script src="i18n.js?v=account-1"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -155,7 +158,7 @@ body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
 #memoryStatus:empty{display:none}
 </style>
 <link rel="stylesheet" href="journal-design.css?v=i18n-1">
-<script src="chat-archive.js?v=1"></script>
+<script src="chat-archive.js?v=account-1"></script>
 <style>
 #chatlog{overflow-anchor:none}
 #chatlog .zk-chat-copy{
@@ -441,6 +444,7 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
 
     <!-- ===== Настройки ЗЕРКАЛА (перенесено без изменений) ===== -->
     <div class="pane" id="paneSettings">
+      <section class="card zk-account-card"><h3>Мой аккаунт</h3><div id="accountEmail" class="note" data-zk-raw style="overflow-wrap:anywhere"></div><p class="note">Тестовый доступ. Пробный период ещё не запущен.</p><button type="button" id="accountLogout">Выйти из аккаунта</button><div id="accountStatus" class="status" role="status"></div></section>
       <section class="card zk-language-card"><h3>Язык интерфейса</h3><div class="zk-language" role="group" aria-label="Язык интерфейса"><button type="button" data-zk-lang="ru" aria-pressed="false" lang="ru">Русский</button><button type="button" data-zk-lang="uk" aria-pressed="false" lang="uk">Українська</button><button type="button" data-zk-lang="en" aria-pressed="false" lang="en">English</button></div></section>
       
   <div class="card">
@@ -464,7 +468,7 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
 
   function restoreConsent() {
     try {
-      toggle.checked = localStorage.getItem(key) === 'yes';
+      toggle.checked = window.ZerkaloStorage.getItem(key) === 'yes';
     } catch (_) {
       toggle.checked = false;
     }
@@ -481,9 +485,9 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
 
     try {
       if (toggle.checked) {
-        localStorage.setItem(key, 'yes');
+        window.ZerkaloStorage.setItem(key, 'yes');
       } else {
-        localStorage.removeItem(key);
+        window.ZerkaloStorage.removeItem(key);
       }
     } catch (_) {
       toggle.checked = false;
@@ -492,7 +496,7 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
   };
 
   window.addEventListener('storage', event => {
-    if (event.key === key || event.key === null) {
+    if (event.key === window.ZerkaloStorage.physicalKey(key) || event.key === null) {
       restoreConsent();
     }
   });
@@ -567,7 +571,7 @@ let myExperience = [];
 
 try {
   const savedExperience = JSON.parse(
-    localStorage.getItem(MY_EXPERIENCE_KEY) || '[]'
+    window.ZerkaloStorage.getItem(MY_EXPERIENCE_KEY) || '[]'
   );
 
   if (Array.isArray(savedExperience)) {
@@ -607,12 +611,12 @@ remove.onclick = () => {
   const updated = myExperience.filter(x => x !== item);
 
   try {
-    const stored = JSON.parse(localStorage.getItem(MY_EXPERIENCE_KEY) || '[]');
+    const stored = JSON.parse(window.ZerkaloStorage.getItem(MY_EXPERIENCE_KEY) || '[]');
     if (JSON.stringify(stored) !== JSON.stringify(myExperience)) {
       alert('Память изменилась в другой вкладке. Обнови страницу.');
       return;
     }
-    localStorage.setItem(
+    window.ZerkaloStorage.setItem(
       MY_EXPERIENCE_KEY,
       JSON.stringify(updated)
     );
@@ -664,12 +668,12 @@ let individualityProfile = null;
 function saveProfiles() {
   try {
     if ($('rememberProfiles').checked) {
-      localStorage.setItem(
+      window.ZerkaloStorage.setItem(
         PROFILES_KEY,
         JSON.stringify(individualityProfile || [])
       );
     } else {
-      localStorage.removeItem(PROFILES_KEY);
+      window.ZerkaloStorage.removeItem(PROFILES_KEY);
     }
   } catch (err) {
     $('individualityStatus').textContent =
@@ -681,7 +685,7 @@ $('rememberProfiles').addEventListener(
   'change', saveProfiles
 );
 try {
-  const saved = localStorage.getItem(PROFILES_KEY);
+  const saved = window.ZerkaloStorage.getItem(PROFILES_KEY);
 
   if (saved !== null) {
     const profiles = JSON.parse(saved);
@@ -772,7 +776,7 @@ saveProfiles();
 
     
 try{
-  const saved=JSON.parse(localStorage.getItem(CHAT_KEY)||'[]');
+  const saved=JSON.parse(window.ZerkaloStorage.getItem(CHAT_KEY)||'[]');
   if(Array.isArray(saved)){
     chatHistory=saved.filter(item=>
       item&&
@@ -790,12 +794,12 @@ $('newConversation').onclick = () => {
 
   try {
     if (chatHistory.length) {
-      localStorage.setItem(
+      window.ZerkaloStorage.setItem(
         'zerkalo_chat_archive_' + Date.now(),
         JSON.stringify(chatHistory)
       );
     }
-    localStorage.setItem(CHAT_KEY, '[]');
+    window.ZerkaloStorage.setItem(CHAT_KEY, '[]');
   } catch (e) {
     alert('Ошибка сохранения разговора');
     return;
@@ -899,13 +903,13 @@ function closeMemoryReview() {
 }
 function saveMemoryUpdate(updated, replacing, expected) {
   try {
-    const stored = JSON.parse(localStorage.getItem(MY_EXPERIENCE_KEY) || '[]');
+    const stored = JSON.parse(window.ZerkaloStorage.getItem(MY_EXPERIENCE_KEY) || '[]');
     if (!Array.isArray(stored) || JSON.stringify(stored) !== expected) {
       memoryStatus('Память изменилась в другой вкладке. Обнови страницу и повтори запрос.');
       return false;
     }
-    localStorage.setItem(MY_EXPERIENCE_KEY, JSON.stringify(updated));
-    const check = JSON.parse(localStorage.getItem(MY_EXPERIENCE_KEY));
+    window.ZerkaloStorage.setItem(MY_EXPERIENCE_KEY, JSON.stringify(updated));
+    const check = JSON.parse(window.ZerkaloStorage.getItem(MY_EXPERIENCE_KEY));
     if (JSON.stringify(check) !== JSON.stringify(updated)) throw new Error('verification');
     const before = myExperience.length;
     myExperience = updated;
@@ -1030,12 +1034,11 @@ if ($('diaryAccess')?.checked === true) {
   }
 }
 
-const sendRequest = (code = '') => fetch('/api/chat', {
+const sendRequest = () => window.ZerkaloAccount.request('/api/chat', {
   method: 'POST',
   credentials: 'same-origin',
   headers: {
-    'Content-Type': 'application/json',
-    'X-Zerkalo-Access-Code': code
+    'Content-Type': 'application/json'
   },
   body: JSON.stringify({
     message,
@@ -1055,18 +1058,6 @@ const sendRequest = (code = '') => fetch('/api/chat', {
 });
 
 let response = await sendRequest();
-
-if (response.status === 401) {
-  const code = prompt('Введи личный код доступа к ЗЕРКАЛУ:');
-
-  if (!code) {
-    $('chatstatus').textContent = 'Вход отменён';
-    $('chatsend').disabled = false;
-    return;
-  }
-
-  response = await sendRequest(code);
-}
 
     data=await response.json().catch(()=>null);
 
@@ -1097,7 +1088,7 @@ if (response.status === 401) {
     );
     chatHistory=chatHistory.slice(-200);
     let archiveSaved=true, recentSaved=true;
-    try{localStorage.setItem(CHAT_KEY,JSON.stringify(chatHistory));}
+    try{window.ZerkaloStorage.setItem(CHAT_KEY,JSON.stringify(chatHistory));}
     catch(_){recentSaved=false;}
     try{
       await window.ZerkaloConversationArchive.save({id:turnId,t:sentAt,user:message,assistant:reply,analysis:analysisRequest});
@@ -1122,7 +1113,7 @@ if (response.status === 401) {
 
 function load(){
   try{
-    const raw=localStorage.getItem(KEY);
+    const raw=window.ZerkaloStorage.getItem(KEY);
     const data=raw?JSON.parse(raw):[];
     entries=Array.isArray(data)?data.filter(e=>
       e&&typeof e.text==='string'&&Number.isFinite(Number(e.t))
@@ -1135,7 +1126,7 @@ function load(){
 
 function persist(){
   try{
-    localStorage.setItem(KEY,JSON.stringify(entries));
+    window.ZerkaloStorage.setItem(KEY,JSON.stringify(entries));
     return true;
   }catch(e){
     $('status').textContent='Не удалось сохранить данные. Возможно, переполнено хранилище браузера.';
@@ -1472,12 +1463,12 @@ const DEFAULTS={designTheme:'light',designTextCustom:false,bgMode:'image',prevMo
 let ui=loadUi();
 function loadUi(){
   try{
-    const s=JSON.parse(localStorage.getItem(UI_KEY)||'null');
+    const s=JSON.parse(window.ZerkaloStorage.getItem(UI_KEY)||'null');
     return Object.assign({},DEFAULTS,s&&typeof s==='object'?s:{});
   }catch(e){return Object.assign({},DEFAULTS);}
 }
 function saveUi(){
-  try{localStorage.setItem(UI_KEY,JSON.stringify(ui));}catch(e){}
+  try{window.ZerkaloStorage.setItem(UI_KEY,JSON.stringify(ui));}catch(e){}
 }
 
 /* ---------- IndexedDB для власного фото ---------- */
@@ -1485,7 +1476,7 @@ const DB_NAME='zerkalo_ui',STORE='media',PHOTO_KEY='customBg';
 function idb(){
   return new Promise((res,rej)=>{
     if(!window.indexedDB){rej(new Error('IndexedDB недоступна'));return;}
-    const r=indexedDB.open(DB_NAME,1);
+    const r=indexedDB.open(window.ZerkaloStorage.dbName(DB_NAME),1);
     r.onupgradeneeded=()=>r.result.createObjectStore(STORE);
     r.onsuccess=()=>res(r.result);
     r.onerror=()=>rej(r.error);
@@ -1758,7 +1749,7 @@ $('hideStatus').onchange=e=>{ui.hideStatus=e.target.checked;saveUi();applyText()
 $('resetLook').onclick=async()=>{
   if(!confirm('Вернуть стандартный вид? Разговоры, записи и профили останутся.'))return;
   stopMirror();
-  try{localStorage.removeItem(UI_KEY);}catch(e){}
+  try{window.ZerkaloStorage.removeItem(UI_KEY);}catch(e){}
   try{await idbDel(PHOTO_KEY);}catch(e){}
   if(customUrl){URL.revokeObjectURL(customUrl);customUrl=null;}
   ui=Object.assign({},DEFAULTS);
@@ -1908,12 +1899,12 @@ fitViewport();
 scrollChat();
 })();
 </script>
-  <script src="voice.js?v=2.24-i18n"></script>
+  <script src="voice.js?v=account-1"></script>
   <script src="minimal-ui.js?v=journal-3"></script>
-  <script src="diary-voice.js?v=journal-1"></script>
-  <script src="patterns-ui.js?v=7"></script>
-  <script src="diary-media.js?v=journal-1"></script>
-  <script src="photo-analysis.js?v=3"></script>
+  <script src="diary-voice.js?v=account-1"></script>
+  <script src="patterns-ui.js?v=account-1"></script>
+  <script src="diary-media.js?v=account-1"></script>
+  <script src="photo-analysis.js?v=account-1"></script>
 
 </body>
 </html>

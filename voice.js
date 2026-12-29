@@ -19,17 +19,17 @@
   // rate — скорость речи (0.8–1.3), pause — тишина перед отправкой фразы (мс), gender — голос бесплатного режима
   const RATES = [[0.8, 'Медленно'], [0.9, 'Чуть медленнее'], [1, 'Обычно'], [1.15, 'Чуть быстрее'], [1.3, 'Быстро']];
   const PAUSES = [[1500, 'Короткая (~1,5 с)'], [2000, 'Средняя (~2 с)'], [3000, 'Длинная (~3 с)']];
-  const S = Object.assign({ mode: 'free', lang: 'auto', voice: 'nova', rate: 1, pause: 1500, gender: 'female' }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+  const S = Object.assign({ mode: 'free', lang: 'auto', voice: 'nova', rate: 1, pause: 1500, gender: 'female' }, (() => { try { return JSON.parse(window.ZerkaloStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   if (!RATES.some(([r]) => r === S.rate)) S.rate = 1;
   if (S.pause === 2500) S.pause = 2000; else if (S.pause === 3500) S.pause = 3000; // прежние значения
   if (!PAUSES.some(([p]) => p === S.pause)) S.pause = 1500;
   if (S.gender !== 'male') S.gender = 'female';
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  const save = () => { try { window.ZerkaloStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
   const deviceId = (() => {
-    let id = localStorage.getItem('zerkalo_voice_device');
+    let id = window.ZerkaloStorage.getItem('zerkalo_voice_device');
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(id || '')) {
       id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
-      try { localStorage.setItem('zerkalo_voice_device', id); } catch (e) {}
+      try { window.ZerkaloStorage.setItem('zerkalo_voice_device', id); } catch (e) {}
     }
     return id;
   })();
@@ -85,7 +85,7 @@ body.voice-on #voicebar{display:flex}
   const modeLabel = () => (V.mode === 'quality' ? 'Качественный голос' : (V.note ? 'Бесплатный голос (' + V.note.replace(/\.$/, '').toLowerCase() + ')' : 'Бесплатный голос') + ' · язык: ' + LANG_BY[langCode()]);
 
   // Диагностика для проверки на устройствах: открыть страницу с ?vdebug — внизу появится журнал голоса
-  let DBG = (() => { const m = location.search.match(/[?&]vdebug(=0)?/); if (m) { try { m[1] ? localStorage.removeItem('zerkalo_voice_debug') : localStorage.setItem('zerkalo_voice_debug', '1'); } catch (e) {} return !m[1]; } return localStorage.getItem('zerkalo_voice_debug') === '1'; })();
+  let DBG = (() => { const m = location.search.match(/[?&]vdebug(=0)?/); if (m) { try { m[1] ? window.ZerkaloStorage.removeItem('zerkalo_voice_debug') : window.ZerkaloStorage.setItem('zerkalo_voice_debug', '1'); } catch (e) {} return !m[1]; } return window.ZerkaloStorage.getItem('zerkalo_voice_debug') === '1'; })();
   const dlog = (...a) => {
     if (!DBG) return;
     let el = $('vdebug');
@@ -189,19 +189,10 @@ body.voice-on #voicebar{display:flex}
   }
   // Адреса внутри /api/chat: туда браузер присылает cookie входа чата, поэтому второй код не нужен.
   const API = { stt: '/api/chat/stt', tts: '/api/chat/tts' };
-  let asking = null; // один запрос кода на всех: куски ответа озвучиваются параллельно
   async function voiceFetch(url, opts) {
-    const call = code => fetch(url, Object.assign({}, opts, { credentials: 'same-origin',
-      headers: Object.assign({ 'X-Voice-Device': deviceId }, opts.headers || {}, code ? { 'X-Zerkalo-Access-Code': code } : {}) }));
-    let r = await call('');
-    for (let i = 0; r.status === 401 && i < 2; i++) {
-      const why = (await r.clone().json().catch(() => ({}))).reason;
-      dlog('401', url, why || '');
-      asking = asking || Promise.resolve().then(() => prompt(i ? 'Код не подошёл. Введи личный код доступа к ЗЕРКАЛУ ещё раз:' : 'Введи личный код доступа к ЗЕРКАЛУ:')).finally(() => later(() => { asking = null; }, 0));
-      const c = ((await asking) || '').trim();
-      if (!c) break;
-      r = await call(c);
-    }
+    const r = await window.ZerkaloAccount.request(url, Object.assign({}, opts, {
+      headers: Object.assign({ 'X-Voice-Device': deviceId }, opts.headers || {})
+    }));
     const used = r.headers.get('X-Voice-Usage'); if (used) dlog('учёт:', used);
     return r;
   }
@@ -228,7 +219,7 @@ body.voice-on #voicebar{display:flex}
     try {
       const r = await voiceFetch(API.tts, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       dlog('auth', r.status);
-      return r.status !== 401;
+      return r.ok || r.status === 400;
     } catch (e) { return true; } // сеть: дальше сработает обычная обработка ошибок
   }
 

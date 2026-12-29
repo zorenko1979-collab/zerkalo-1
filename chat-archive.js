@@ -8,7 +8,7 @@
   function open() {
     if (!connection) connection = new Promise((resolve,reject) => {
       if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
-      const req = indexedDB.open(DB,1);
+      const req = indexedDB.open(window.ZerkaloStorage.dbName(DB),1);
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains(STORE))
           req.result.createObjectStore(STORE,{keyPath:'id'});
@@ -38,7 +38,7 @@
   const valid = x => x && typeof x.id==='string' && Number.isSafeInteger(x.t) &&
     x.t>0 && x.t<=Date.now() && typeof x.user==='string' && x.user.trim();
   function fallback() {
-    const value=JSON.parse(localStorage.getItem(FALLBACK)||'[]');
+    const value=JSON.parse(window.ZerkaloStorage.getItem(FALLBACK)||'[]');
     if(!Array.isArray(value)) throw new Error('Повреждён локальный архив общения');
     return value;
   }
@@ -46,19 +46,19 @@
     if(!valid(turn)) throw new Error('Некорректное сообщение');
     try {
       await operation('readwrite',store=>store.put(turn));
-      try{localStorage.setItem(DB_USED,'1');}catch(_){}
+      try{window.ZerkaloStorage.setItem(DB_USED,'1');}catch(_){}
     } catch(_) {
       // Private/older browsers may not support IndexedDB. Never silently discard.
       const turns=fallback();
       const i=turns.findIndex(x=>x.id===turn.id);
       if(i>=0) turns[i]=turn; else turns.push(turn);
-      localStorage.setItem(FALLBACK,JSON.stringify(turns));
+      window.ZerkaloStorage.setItem(FALLBACK,JSON.stringify(turns));
     }
   }
   function legacyKeys() {
     const keys=[];
-    for(let i=0;i<localStorage.length;i++){
-      const key=localStorage.key(i);
+    for(let i=0;i<window.ZerkaloStorage.length;i++){
+      const key=window.ZerkaloStorage.key(i);
       if(key && key.startsWith(LEGACY)) keys.push(key);
     }
     return keys;
@@ -67,7 +67,7 @@
     let dated=[];
     try {dated=await operation('readonly',store=>store.getAll())||[];}
     catch(error) {
-      if(localStorage.getItem(DB_USED)==='1')
+      if(window.ZerkaloStorage.getItem(DB_USED)==='1')
         throw new Error('Архив общения недоступен. Попробуй открыть ЗЕРКАЛО снова.');
     }
     const turns=new Map([...dated,...fallback()].filter(valid).map(x=>[x.id,x]));
@@ -75,7 +75,7 @@
     // Also recover recent or old archived turns if an archive write was interrupted.
     // Previous versions saved no message dates. Do not infer them from archive time.
     for(const key of [CURRENT,...legacyKeys()]){
-      const raw=localStorage.getItem(key);
+      const raw=window.ZerkaloStorage.getItem(key);
       if(!raw)continue;
       const items=JSON.parse(raw);
       if(!Array.isArray(items))throw new Error('Не удалось прочитать историю общения');
@@ -91,11 +91,11 @@
   }
   async function clear() {
     try{await operation('readwrite',store=>store.clear());}
-    catch(error){if(localStorage.getItem(DB_USED)==='1')throw error;}
-    localStorage.removeItem(FALLBACK);
-    localStorage.removeItem(DB_USED);
-    for(const key of legacyKeys())localStorage.removeItem(key);
-    localStorage.removeItem(CURRENT);
+    catch(error){if(window.ZerkaloStorage.getItem(DB_USED)==='1')throw error;}
+    window.ZerkaloStorage.removeItem(FALLBACK);
+    window.ZerkaloStorage.removeItem(DB_USED);
+    for(const key of legacyKeys())window.ZerkaloStorage.removeItem(key);
+    window.ZerkaloStorage.removeItem(CURRENT);
   }
   window.ZerkaloConversationArchive=Object.freeze({save,read,clear});
 })();

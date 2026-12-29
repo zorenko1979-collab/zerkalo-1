@@ -10,7 +10,7 @@ const EXT = { 'audio/webm': 'webm', 'audio/mp4': 'mp4', 'audio/mpeg': 'mp3', 'au
 
 module.exports = async (req, res) => {
   const cfg = v.config();
-  if (!v.guard(req, res, cfg)) return;
+  if (!await v.guard(req, res, cfg)) return;
 
   let audio;
   try { audio = await v.readRaw(req, MAX_BYTES); }
@@ -49,3 +49,4 @@ module.exports = async (req, res) => {
     return v.send(res, 502, { code: 'upstream', reason: e.status ? 'openai_' + e.status : e.name, error: 'Сервис распознавания не ответил' });
   }
 };
+

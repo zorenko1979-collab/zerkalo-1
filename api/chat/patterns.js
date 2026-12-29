@@ -1,7 +1,4 @@
-const { createHash, createHmac, timingSafeEqual } = require('node:crypto');
-
-const hash = s => createHash('sha256').update(String(s)).digest();
-const equal = (a, b) => timingSafeEqual(hash(a), hash(b));
+const accountAuth = require('../../lib/account-auth');
 
 module.exports = async function (req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -12,41 +9,9 @@ module.exports = async function (req, res) {
     });
   }
 
-  const key = process.env.OPENAI_API_KEY;
-  const code = process.env.ZERKALO_ACCESS_CODE;
-
-  if (!key || !code || code.length < 20) {
-    return res.status(503).json({
-      error: 'Сервер не настроен'
-    });
-  }
-
-  const sign = t => createHmac('sha256', code)
-    .update('zerkalo-session-v1:' + t)
-    .digest('hex');
-
-  const session = String(req.headers.cookie || '')
-    .match(/(?:^|;\s*)zerkalo_session=(\d{13})\.([a-f0-9]{64})(?:;|$)/);
-
-  if (!(session &&
-        Number(session[1]) > Date.now() &&
-        equal(session[2], sign(session[1])))) {
-
-    const supplied = req.headers['x-zerkalo-access-code'];
-
-    if (typeof supplied !== 'string' || !equal(supplied, code)) {
-      return res.status(401).json({
-        error: 'Нужен код доступа'
-      });
-    }
-
-    const t = Date.now() + 2592000000;
-
-    res.setHeader(
-      'Set-Cookie',
-      `zerkalo_session=${t}.${sign(t)}; HttpOnly; Secure; SameSite=Strict; Path=/api/chat; Max-Age=2592000`
-    );
-  }
+  if (!await accountAuth.requireAccount(req,res)) return;
+  const key=process.env.OPENAI_API_KEY;
+  if(!key)return res.status(503).json({error:'Сервер не настроен'});
 
   const { entries, consent, periods, question = '', timeZone, interfaceLanguage } = req.body || {};
 
