@@ -442,6 +442,7 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
     Разрешить передачу записей и выбранных фото или видео
     в OpenAI для общения и анализа по запросу.
     Автоматического анализа всех файлов нет.
+    Фото, вручную выбранное для Собеседника, передаётся только после отдельного подтверждения.
     Разрешение можно отключить в любое время.
   </div>
 </div>
@@ -795,6 +796,8 @@ $('newConversation').onclick = () => {
   $('chatlog').textContent = '';
   window.ZerkaloChatScroll?.reset();
   $('chatmessage').value = '';
+  window.ZerkaloChatPhoto?.clear();
+  $('chatmessage').dispatchEvent(new Event('input'));
   $('chatstatus').textContent = 'Новый разговор начат';
 };
 // A separate action keeps the reply text intact for voice playback and future analysis.
@@ -869,6 +872,7 @@ $('clearConversations').onclick=async()=>{
   try{
     await window.ZerkaloConversationArchive.clear();
     chatHistory=[];
+    window.ZerkaloChatPhoto?.clear();
     $('chatlog').textContent='';
     window.ZerkaloChatScroll.reset();
     $('status').textContent='История общения удалена.';
@@ -965,8 +969,12 @@ function applyMemoryOperation(operation, snapshot) {
 }
 
 $('chatsend').onclick=async()=>{
-  const message=$('chatmessage').value.trim();
-  if(!message||$('chatsend').disabled||pendingMemory)return;
+  const rawMessage=$('chatmessage').value.trim();
+  const photo=window.ZerkaloChatPhoto?.current();
+  if((!rawMessage&&!photo)||$('chatsend').disabled||pendingMemory)return;
+  if(photo&&!confirm('Отправить выбранное фото в OpenAI вместе с вопросом? Изображение не будет добавлено в дневник или сохранено в истории чата.'))return;
+  const message=rawMessage||'Что видно на этом фото?';
+  const transcriptMessage=photo?message+'\n[Фото приложено к этому сообщению]':message;
   memoryStatus('');
   const sentAt=Date.now();
   const turnId=globalThis.crypto?.randomUUID?.()||sentAt+'-'+Math.random().toString(36).slice(2);
@@ -985,10 +993,11 @@ $('chatsend').onclick=async()=>{
       .slice(-30) : [];
     let data;
     const analysis = window.ZerkaloDiaryAnalysis;
-    const selectedPeriods = analysis?.parse(message);
+    const selectedPeriods = photo ? null : analysis?.parse(message);
     if (selectedPeriods) {
       data = {reply: await analysis.analyseChat(message, entries, selectedPeriods)};
     } else {
+    const image = photo ? await window.ZerkaloChatPhoto.prepare(photo) : null;
     const diarySnapshot = [];
 
 if ($('diaryAccess')?.checked === true) {
@@ -1029,6 +1038,7 @@ const sendRequest = (code = '') => fetch('/api/chat', {
   },
   body: JSON.stringify({
     message,
+    ...(image?{image,imageConsent:true}:{}),
     history: chatHistory.slice(-12).map(({role,content})=>({role,content})),
     personalMemory: memorySnapshot.map(item => item.note),
     diaryAccess: $('diaryAccess')?.checked === true,
@@ -1075,13 +1085,13 @@ if (response.status === 401) {
     const follow = !log.clientHeight || (wasNearEnd
       ? log.scrollHeight-log.clientHeight-log.scrollTop<120 || Math.abs(log.scrollTop-initialTop)<12
       : Math.abs(log.scrollTop-initialTop)<12);
-    chatBubble('me',message);
+    chatBubble('me',transcriptMessage);
     const replyNode=chatBubble('ai',reply);
     window.ZerkaloChatScroll.reply(replyNode,follow);
 
     const analysisRequest=Boolean(selectedPeriods);
     chatHistory.push(
-      {role:'user',content:message,t:sentAt,id:turnId,analysis:analysisRequest},
+      {role:'user',content:transcriptMessage,t:sentAt,id:turnId,analysis:analysisRequest},
       {role:'assistant',content:reply,t:Date.now(),id:turnId}
     );
     chatHistory=chatHistory.slice(-200);
@@ -1089,12 +1099,14 @@ if (response.status === 401) {
     try{localStorage.setItem(CHAT_KEY,JSON.stringify(chatHistory));}
     catch(_){recentSaved=false;}
     try{
-      await window.ZerkaloConversationArchive.save({id:turnId,t:sentAt,user:message,assistant:reply,analysis:analysisRequest});
+      await window.ZerkaloConversationArchive.save({id:turnId,t:sentAt,user:transcriptMessage,assistant:reply,analysis:analysisRequest});
     }catch(_){archiveSaved=false;}
 
 
-    if($('chatmessage').value.trim()===message){
+    if(photo)window.ZerkaloChatPhoto?.clear(photo);
+    if($('chatmessage').value.trim()===rawMessage){
       $('chatmessage').value='';
+      $('chatmessage').dispatchEvent(new Event('input'));
     }
 
     $('chatstatus').textContent=!archiveSaved
@@ -1901,7 +1913,8 @@ scrollChat();
   <script src="diary-voice.js?v=journal-1"></script>
   <script src="patterns-ui.js?v=6"></script>
   <script src="diary-media.js?v=journal-1"></script>
-  <script src="photo-analysis.js?v=2"></script>
+  <script src="photo-analysis.js?v=3"></script>
+  <script src="chat-photo.js?v=1"></script>
 
 </body>
 </html>
