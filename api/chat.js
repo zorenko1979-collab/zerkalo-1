@@ -1,6 +1,7 @@
 
 
 import accountAuth from "../lib/account-auth.js";
+import dailyQuota from "../lib/daily-quota.js";
 import { experienceProfiles } from "../lib/experience.js";
 
 // Compare exact notes after harmless formatting normalization.
@@ -114,6 +115,11 @@ context.push({
     content: message.trim()
   });
 
+  // Bound uploaded individuality context before reserving an AI turn.
+  if (individualityProfile && JSON.stringify(individualityProfile).length>120000) {
+    return res.status(400).json({error:"Слишком большой профиль индивидуальности"});
+  }
+  if (!await dailyQuota.admit(req,res,'chat')) return;
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",

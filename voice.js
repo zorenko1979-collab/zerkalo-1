@@ -202,7 +202,7 @@ body.voice-on #voicebar{display:flex}
   }
   // Запрос с одним повтором при разовом сбое (обрыв сети, 5xx). Отказы по делу (лимит, выключатель,
   // код, учёт) не повторяем. Ошибка: { code, msg }, code пустой = временный сбой.
-  const FINAL = ['limit', 'disabled', 'accounting', 'auth', 'device', 'origin', 'trial_expired', 'plan_unavailable'];
+  const FINAL = ['limit', 'disabled', 'accounting', 'auth', 'device', 'origin', 'trial_expired', 'plan_unavailable', 'daily_limit', 'quota_unavailable'];
   async function paidRequest(url, opts) {
     for (let i = 0; ; i++) {
       let d = {}, status = 0;

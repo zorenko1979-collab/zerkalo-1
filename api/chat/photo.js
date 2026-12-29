@@ -1,3 +1,4 @@
+const dailyQuota=require('../../lib/daily-quota');
 
 const accountAuth = require('../../lib/account-auth');
 
@@ -41,6 +42,7 @@ module.exports = async function (req, res) {
     });
   }
 
+  if (!await dailyQuota.admit(req,res,'photo')) return;
   try {
     const response = await fetch('https://api.openai.com/v1/responses', {
       method: 'POST',
