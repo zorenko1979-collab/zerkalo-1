@@ -14,8 +14,8 @@
 <title>ЗЕРКАЛО — цифровой спутник жизни</title>
 <style>html:not([data-account-ready]) body{visibility:hidden!important}</style>
 <script src="/api/account?op=context"></script>
-<script src="/account-client.js?v=1"></script>
-<script src="i18n.js?v=account-1"></script>
+<script src="/account-client.js?v=trial-1"></script>
+<script src="i18n.js?v=trial-1"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -444,7 +444,7 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
 
     <!-- ===== Настройки ЗЕРКАЛА (перенесено без изменений) ===== -->
     <div class="pane" id="paneSettings">
-      <section class="card zk-account-card"><h3>Мой аккаунт</h3><div id="accountEmail" class="note" data-zk-raw style="overflow-wrap:anywhere"></div><p class="note">Тестовый доступ. Пробный период ещё не запущен.</p><button type="button" id="accountLogout">Выйти из аккаунта</button><div id="accountStatus" class="status" role="status"></div></section>
+      <section class="card zk-account-card"><h3>Мой аккаунт</h3><div id="accountEmail" class="note" data-zk-raw style="overflow-wrap:anywhere"></div><p id="accountPlan" data-zk-raw role="status" style="font-weight:600;margin:12px 0 5px"></p><p id="accountPlanNote" data-zk-raw class="note" style="margin:0 0 12px"></p><button type="button" id="accountLogout">Выйти из аккаунта</button><div id="accountStatus" class="status" role="status"></div></section>
       <section class="card zk-language-card"><h3>Язык интерфейса</h3><div class="zk-language" role="group" aria-label="Язык интерфейса"><button type="button" data-zk-lang="ru" aria-pressed="false" lang="ru">Русский</button><button type="button" data-zk-lang="uk" aria-pressed="false" lang="uk">Українська</button><button type="button" data-zk-lang="en" aria-pressed="false" lang="en">English</button></div></section>
       
   <div class="card">
@@ -1899,7 +1899,7 @@ fitViewport();
 scrollChat();
 })();
 </script>
-  <script src="voice.js?v=account-1"></script>
+  <script src="voice.js?v=trial-1"></script>
   <script src="minimal-ui.js?v=journal-3"></script>
   <script src="diary-voice.js?v=account-1"></script>
   <script src="patterns-ui.js?v=account-1"></script>

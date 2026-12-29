@@ -11,14 +11,14 @@ module.exports=async function(req,res){
     res.setHeader('Cross-Origin-Resource-Policy','same-origin');
     if(!a.sameOrigin(req))return res.status(403).send('window.ZerkaloAccountContext=null;');
     const found=await a.verify(req);
-    return res.status(200).send('window.ZerkaloAccountContext='+safeJson(found.user||null)+';');
+    return res.status(200).send('window.ZerkaloAccountContext='+safeJson(found.user?{...found.user,plan:found.plan}:null)+';');
   }
   if(!a.sameOrigin(req,{strict:req.method==='POST'}))return a.json(res,403,{error:'Запрос разрешён только из ЗЕРКАЛА'});
   const cfg=a.config();
   if(!cfg)return a.json(res,503,{code:'not_configured',error:'Регистрация ещё не подключена.'});
   if(req.method==='GET'){
     const found=await a.verify(req);
-    return found.user?a.json(res,200,{user:found.user,mode:'test'}):a.json(res,found.status,{code:'auth',error:found.status===503?'Сервис входа временно недоступен':'Войди в свой аккаунт'});
+    return found.user?a.json(res,200,{user:found.user,plan:found.plan,mode:'test'}):a.json(res,found.status,{code:'auth',error:found.status===503?'Сервис входа временно недоступен':'Войди в свой аккаунт'});
   }
   if(req.method!=='POST')return a.json(res,405,{error:'Метод не поддерживается'});
   const {action,email:rawEmail,token}=req.body||{}, email=a.normalize(rawEmail);
@@ -39,11 +39,11 @@ module.exports=async function(req,res){
       const found=await a.lookup(cfg,result.data.access_token);
       if(found.status!==200||found.user.email!==email)return a.json(res,found.status===200?403:found.status,{error:generic});
       a.setSession(res,result.data);
-      return a.json(res,200,{user:found.user,mode:'test'});
+      return a.json(res,200,{user:found.user,plan:found.plan,mode:'test'});
     }
     if(action==='refresh'){
       const current=await a.verify(req);
-      if(current.user)return a.json(res,200,{user:current.user,mode:'test'});
+      if(current.user)return a.json(res,200,{user:current.user,plan:current.plan,mode:'test'});
       if(current.status!==401)return a.json(res,current.status,{error:generic});
       const refresh=a.cookie(req,a.REFRESH);
       if(!refresh||refresh.length>512)return a.json(res,401,{error:'Войди в свой аккаунт'});
@@ -52,7 +52,7 @@ module.exports=async function(req,res){
       const found=await a.lookup(cfg,result.data.access_token);
       if(!found.user)return a.json(res,found.status,{error:generic});
       a.setSession(res,result.data);
-      return a.json(res,200,{user:found.user,mode:'test'});
+      return a.json(res,200,{user:found.user,plan:found.plan,mode:'test'});
     }
     if(action==='logout'){
       // Revoke this session through Supabase before clearing cookies.

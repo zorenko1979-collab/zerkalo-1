@@ -5,7 +5,7 @@
   const valid=ctx&&typeof ctx.id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(ctx.id);
   const generationKey='zk_account_generation';
   const prefix=valid?'zk_account:'+ctx.id+':':null;
-  let blocked=!valid, pending=null;
+  let blocked=!valid, pending=null, plan=ctx?.plan||null;
   function ensure(){if(blocked||!prefix)throw new Error('Account not active');}
   function physicalKey(key){ensure();return prefix+String(key);}
   function keys(){
@@ -33,6 +33,39 @@
     return fetch('/api/account',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});
   }
   const fetchSession=()=>fetch('/api/account',{credentials:'same-origin',cache:'no-store'});
+  function renderPlan(){
+    const title=document.getElementById('accountPlan'), note=document.getElementById('accountPlanNote');
+    if(!title||!note)return;
+    const i18n=window.ZerkaloI18n, t=s=>i18n?.t(s)||s;
+    const locale=i18n?.locale()||'ru-RU';
+    const end=plan?.accessEndsAt?new Date(plan.accessEndsAt):null;
+    const date=end&&!Number.isNaN(end.getTime())?end.toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'}):'';
+    if(plan?.status==='trial'){
+      title.textContent=t('Пробный период · 5 дней');
+      note.textContent=t('Доступ к ИИ до:')+' '+date;
+    }else if(plan?.status==='subscription'){
+      title.textContent=t('Доступ по подписке');
+      note.textContent=t('Доступ к ИИ до:')+' '+date;
+    }else if(plan?.status==='expired'){
+      title.textContent=t('Пробный период закончился.');
+      note.textContent=t('Дневник и резервные копии по-прежнему доступны. Оплата пока не подключена.');
+    }else{
+      title.textContent=t('Не удалось проверить пробный период. Попробуй позже.');
+      note.textContent=t('Дневник и резервные копии по-прежнему доступны.');
+    }
+    for(const id of ['journalChatHead','minimalPatternBox']){
+      const container=document.getElementById(id);
+      if(!container)continue;
+      let notice=container.querySelector('[data-plan-notice]');
+      if(!notice){
+        notice=document.createElement('p');notice.dataset.planNotice='';notice.dataset.zkRaw='';
+        notice.className='zk-analysis-note';notice.setAttribute('role','status');container.prepend(notice);
+      }
+      notice.hidden=plan?.status!=='expired';
+      notice.textContent=notice.hidden?'':t('Пробный период закончился. Дневник и резервные копии по-прежнему доступны.');
+    }
+  }
+  function setPlan(next){plan=next||null;renderPlan();}
   async function refresh(){
     if(!pending)pending=(async()=>{
       const work=async()=>{
@@ -43,7 +76,7 @@
         if(!r.ok)return false;
         const result=await r.json();
         if(result.user?.id!==ctx.id){leave();return false;}
-        return true;
+        setPlan(result.plan);return true;
       };
       try{return navigator.locks?await navigator.locks.request('zk-auth-refresh',work):await work();}
       finally{pending=null;}
@@ -68,6 +101,10 @@
       if(body.code==='account_changed')leave();
     }
     if(response.status===401)leave();
+    if(response.status===402||response.status===503){
+      const body=await response.clone().json().catch(()=>({}));
+      if(body.code==='trial_expired'||body.code==='plan_unavailable')setPlan(body.plan);
+    }
     return response;
   }
   let loggingOut=false;
@@ -83,12 +120,14 @@
     }catch(_){if(note)note.textContent='Не удалось выйти. Попробуй снова.';}
     finally{loggingOut=false;if(button)button.disabled=false;}
   }
-  window.ZerkaloAccount=Object.freeze({id:ctx.id,request,refresh,logout});
+  window.ZerkaloAccount=Object.freeze({id:ctx.id,request,refresh,logout,get planStatus(){return plan?.status||'unavailable';}});
   // Revalidate when brought back from the background; do not destroy records on network failure.
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh().catch(()=>{});});
+  document.addEventListener('zerkalo:language',renderPlan);
   document.addEventListener('DOMContentLoaded',()=>{
     const email=document.getElementById('accountEmail');
     if(email)email.textContent=ctx.email;
+    renderPlan();
     document.getElementById('accountLogout')?.addEventListener('click',logout);
   });
 })();

@@ -165,6 +165,7 @@ body.voice-on #voicebar{display:flex}
     setState('thinking', 'ЗЕРКАЛО думает…', '«' + text + '»');
     const reply = await askMirror(text);
     if (g !== V.gen) return;
+    if (!reply && window.ZerkaloAccount?.planStatus==='expired') { stop(window.ZerkaloI18n.t('Пробный период закончился. Дневник и резервные копии по-прежнему доступны.'));return; }
     if (!reply) { dlog('нет ответа чата'); setState('listening', 'Не удалось получить ответ', $('chatstatus')?.textContent || ''); return later(() => listen(g), 1500); }
     await speak(reply, g);
     if (g === V.gen) listen(g);
@@ -173,6 +174,9 @@ body.voice-on #voicebar{display:flex}
 
   /* ---------- серверные ошибки платного режима ---------- */
   function paidUnavailable(code, msg, scope) {
+    if(code==='trial_expired'||code==='plan_unavailable'){
+      stop(msg||'Не удалось проверить пробный период. Попробуй позже.');return false;
+    }
     const why = code === 'limit' ? (scope === 'budget' ? 'Месячный лимит качественного голоса исчерпан.' : 'Лимит качественного голоса на сегодня исчерпан.')
       : code === 'disabled' ? 'Качественный голос выключен.'
       : code === 'accounting' ? 'Качественный голос недоступен.'
@@ -198,7 +202,7 @@ body.voice-on #voicebar{display:flex}
   }
   // Запрос с одним повтором при разовом сбое (обрыв сети, 5xx). Отказы по делу (лимит, выключатель,
   // код, учёт) не повторяем. Ошибка: { code, msg }, code пустой = временный сбой.
-  const FINAL = ['limit', 'disabled', 'accounting', 'auth', 'device', 'origin'];
+  const FINAL = ['limit', 'disabled', 'accounting', 'auth', 'device', 'origin', 'trial_expired', 'plan_unavailable'];
   async function paidRequest(url, opts) {
     for (let i = 0; ; i++) {
       let d = {}, status = 0;
@@ -219,6 +223,12 @@ body.voice-on #voicebar{display:flex}
     try {
       const r = await voiceFetch(API.tts, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       dlog('auth', r.status);
+      if(r.status===402||r.status===503){
+        const data=await r.json().catch(()=>({}));
+        if(data.code==='trial_expired'||data.code==='plan_unavailable'){
+          paidUnavailable(data.code,data.error);return false;
+        }
+      }
       return r.ok || r.status === 400;
     } catch (e) { return true; } // сеть: дальше сработает обычная обработка ошибок
   }
@@ -595,7 +605,14 @@ body.voice-on #voicebar{display:flex}
     setState('thinking', 'Включаю микрофон…', modeLabel());
     try {
       // код доступа спрашиваем сразу, а не посреди первой фразы
-      if (V.mode === 'quality' && !(await paidAuth()) && !paidUnavailable('auth', 'Без кода доступа качественный голос не работает.')) return;
+      if (V.mode === 'quality') {
+        const permitted=await paidAuth();
+        if(!V.on)return;
+        if(!permitted&&!paidUnavailable('auth','Качественный голос недоступен.'))return;
+      }
+      if(window.ZerkaloAccount?.planStatus==='expired'){
+        stop('Пробный период закончился. Дневник и резервные копии по-прежнему доступны.');return;
+      }
       if (V.mode === 'quality') await paidStart();
       else if (IOS) { bar.dataset.st = 'tap-go'; }
       listen(V.gen);
