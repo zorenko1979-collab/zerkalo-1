@@ -445,10 +445,14 @@ OpenAI не принял запрос|OpenAI не прийняв запит|Open
 Фото не выбрано|Фото не вибрано|No photo selected
 Обсудить с Собеседником|Обговорити зі Співрозмовником|Discuss with Companion
 Не удалось выбрать фото|Не вдалося вибрати фото|Couldn't select the photo
-Отправить выбранное фото в OpenAI вместе с вопросом? Изображение не будет добавлено в дневник или сохранено в истории чата.|Надіслати вибране фото в OpenAI разом із запитанням? Зображення не буде додано до щоденника чи збережено в історії чату.|Send the selected photo to OpenAI with your question? The image will not be added to your journal or saved in chat history.
+Отправить выбранное фото в OpenAI вместе с вопросом? Уменьшенная копия останется в истории чата только на этом устройстве. В дневник фото не попадёт автоматически.|Надіслати вибране фото в OpenAI разом із запитанням? Зменшена копія залишиться в історії чату лише на цьому пристрої. Фото не буде автоматично додано до щоденника.|Send the selected photo to OpenAI with your question? A smaller copy stays in chat history on this device only. The photo will not be added to your journal automatically.
 Что видно на этом фото?|Що видно на цьому фото?|What is visible in this photo?
 [Фото приложено к этому сообщению]|[Фото додано до цього повідомлення]|[Photo attached to this message]
 Нужно разрешение на передачу фото|Потрібен дозвіл на передавання фото|Permission is required to send the photo
+Подготавливаю фото…|Готую фото…|Preparing photo…
+Фото в переписке|Фото в розмові|Photo in conversation
+Фото недоступно на этом устройстве.|Фото недоступне на цьому пристрої.|Photo unavailable on this device.
+Не удалось сохранить фото в истории чата. Оно доступно до закрытия страницы.|Не вдалося зберегти фото в історії чату. Воно доступне до закриття сторінки.|Could not save the photo in chat history. It is available until the page closes.
 `;
   const dict=new Map();
   for(const line of rows.trim().split('\n')){

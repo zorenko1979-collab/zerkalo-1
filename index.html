@@ -15,7 +15,7 @@
 <style>html:not([data-account-ready]) body{visibility:hidden!important}</style>
 <script src="/api/account?op=context"></script>
 <script src="/account-client.js?v=trial-1"></script>
-<script src="i18n.js?v=chat-photo-1"></script>
+<script src="i18n.js?v=chat-photo-2"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -845,11 +845,15 @@ function makeCopyButton(text,label='Копировать',className='zk-chat-cop
   return b;
 }
 window.ZerkaloCopyButton=makeCopyButton;
-function chatBubble(kind,text){
+function chatBubble(kind,text,photoId=null,image=null){
   const element=document.createElement('div');
   element.className='bubble '+kind;
-  element.textContent=text;
+  element.textContent=(photoId||image)
+    ? text.replace(/\n\[(?:Фото приложено к этому сообщению|Фото додано до цього повідомлення|Photo attached to this message)\]$/,'')
+    : text;
+  if(kind==='me'&&photoId)element.dataset.chatPhotoId=photoId;
   $('chatlog').appendChild(element);
+  if(kind==='me'&&(photoId||image))window.ZerkaloChatPhoto?.mountStored(element,photoId,image);
   if(kind==='ai')$('chatlog').appendChild(makeCopyButton(text));
   return element;
 }
@@ -883,6 +887,7 @@ $('clearConversations').onclick=async()=>{
   if($('chatsend').disabled||!confirm('Удалить все разговоры на этом устройстве, включая архив для закономерностей? Дневник и накопленные наблюдения останутся.'))return;
   $('chatsend').disabled=true;
   try{
+    await window.ZerkaloChatPhoto?.clearHistory();
     await window.ZerkaloConversationArchive.clear();
     chatHistory=[];
     window.ZerkaloChatPhoto?.clear();
@@ -984,8 +989,8 @@ function applyMemoryOperation(operation, snapshot) {
 $('chatsend').onclick=async()=>{
   const rawMessage=$('chatmessage').value.trim();
   const photo=window.ZerkaloChatPhoto?.current();
-  if((!rawMessage&&!photo)||$('chatsend').disabled||pendingMemory)return;
-  if(photo&&!confirm('Отправить выбранное фото в OpenAI вместе с вопросом? Изображение не будет добавлено в дневник или сохранено в истории чата.'))return;
+  if(window.ZerkaloChatPhoto?.isPreparing()||(!rawMessage&&!photo)||$('chatsend').disabled||pendingMemory)return;
+  if(photo&&!confirm('Отправить выбранное фото в OpenAI вместе с вопросом? Уменьшенная копия останется в истории чата только на этом устройстве. В дневник фото не попадёт автоматически.'))return;
   const message=rawMessage||window.ZerkaloI18n.t('Что видно на этом фото?');
   const transcriptMessage=photo?message+'\n'+window.ZerkaloI18n.t('[Фото приложено к этому сообщению]'):message;
   memoryStatus('');
@@ -1004,13 +1009,13 @@ $('chatsend').onclick=async()=>{
     const memorySnapshot = collecting ? myExperience
       .filter(item => item && typeof item.note === 'string' && item.note.trim())
       .slice(-30) : [];
-    let data;
+    let data, sentImage=null;
     const analysis = window.ZerkaloDiaryAnalysis;
     const selectedPeriods = photo ? null : analysis?.parse(message);
     if (selectedPeriods) {
       data = {reply: await analysis.analyseChat(message, entries, selectedPeriods)};
     } else {
-    const image = photo ? await window.ZerkaloChatPhoto.prepare(photo) : null;
+    sentImage = photo ? await window.ZerkaloChatPhoto.prepare(photo) : null;
     const diarySnapshot = [];
 
 if ($('diaryAccess')?.checked === true) {
@@ -1050,7 +1055,7 @@ const sendRequest = () => window.ZerkaloAccount.request('/api/chat', {
   },
   body: JSON.stringify({
     message,
-    ...(image?{image,imageConsent:true}:{}),
+    ...(sentImage?{image:sentImage,imageConsent:true}:{}),
     interfaceLanguage:window.ZerkaloI18n.lang(),
     history: chatHistory.slice(-12).map(({role,content})=>({role,content})),
     personalMemory: memorySnapshot.map(item => item.note),
@@ -1086,13 +1091,18 @@ let response = await sendRequest();
     const follow = !log.clientHeight || (wasNearEnd
       ? log.scrollHeight-log.clientHeight-log.scrollTop<120 || Math.abs(log.scrollTop-initialTop)<12
       : Math.abs(log.scrollTop-initialTop)<12);
-    chatBubble('me',transcriptMessage);
+    let photoId=null, photoSaved=true;
+    if(sentImage){
+      try{await window.ZerkaloChatPhoto.save(turnId,sentImage);photoId=turnId;}
+      catch(_){photoSaved=false;}
+    }
+    const userNode=chatBubble('me',transcriptMessage,photoId,sentImage);
     const replyNode=chatBubble('ai',reply);
-    window.ZerkaloChatScroll.reply(replyNode,follow);
+    window.ZerkaloChatScroll.reply(sentImage?userNode:replyNode,follow);
 
     const analysisRequest=Boolean(selectedPeriods);
     chatHistory.push(
-      {role:'user',content:transcriptMessage,t:sentAt,id:turnId,analysis:analysisRequest},
+      {role:'user',content:transcriptMessage,t:sentAt,id:turnId,analysis:analysisRequest,...(photoId?{photoId}:{})},
       {role:'assistant',content:reply,t:Date.now(),id:turnId}
     );
     chatHistory=chatHistory.slice(-200);
@@ -1100,7 +1110,7 @@ let response = await sendRequest();
     try{window.ZerkaloStorage.setItem(CHAT_KEY,JSON.stringify(chatHistory));}
     catch(_){recentSaved=false;}
     try{
-      await window.ZerkaloConversationArchive.save({id:turnId,t:sentAt,user:transcriptMessage,assistant:reply,analysis:analysisRequest});
+      await window.ZerkaloConversationArchive.save({id:turnId,t:sentAt,user:transcriptMessage,assistant:reply,analysis:analysisRequest,...(photoId?{photoId}:{})});
     }catch(_){archiveSaved=false;}
 
 
@@ -1110,7 +1120,9 @@ let response = await sendRequest();
       $('chatmessage').dispatchEvent(new Event('input'));
     }
 
-    $('chatstatus').textContent=!archiveSaved
+    $('chatstatus').textContent=!photoSaved
+      ? 'Не удалось сохранить фото в истории чата. Оно доступно до закрытия страницы.'
+      : !archiveSaved
       ? 'Не удалось сохранить разговор в полный архив.' 
       : !recentSaved ? 'Архив сохранён; не удалось сохранить недавний чат для отображения.'
       : 'Разговор сохранён. В ответах учитываю последние 12 сообщений.';
@@ -1449,7 +1461,8 @@ document.addEventListener('zerkalo:language',()=>render(false));
 chatHistory.forEach(item=>{
   chatBubble(
     item.role==='user'?'me':'ai',
-    item.content
+    item.content,
+    item.role==='user'?(item.photoId||null):null
   );
 });
 
@@ -1915,8 +1928,8 @@ scrollChat();
   <script src="diary-voice.js?v=account-1"></script>
   <script src="patterns-ui.js?v=account-1"></script>
   <script src="diary-media.js?v=account-1"></script>
-  <script src="photo-analysis.js?v=chat-photo-1"></script>
-  <script src="chat-photo.js?v=account-1"></script>
+  <script src="photo-analysis.js?v=chat-photo-2"></script>
+  <script src="chat-photo.js?v=account-2"></script>
 
 </body>
 </html>

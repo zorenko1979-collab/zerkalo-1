@@ -239,7 +239,7 @@
         try {
           const item = await record(id);
           if (!item?.blob?.type?.startsWith('image/')) throw new Error('Фото не найдено');
-          window.ZerkaloChatPhoto.attachDiary(item.blob);
+          await window.ZerkaloChatPhoto.attachDiary(item.blob);
         } catch(error) {
           status.textContent = error.message || 'Не удалось выбрать фото';
         } finally {
