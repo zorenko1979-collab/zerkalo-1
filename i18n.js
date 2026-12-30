@@ -433,6 +433,22 @@ IndexedDB недоступна|IndexedDB недоступна|IndexedDB unavaila
 OpenAI не принял запрос|OpenAI не прийняв запит|OpenAI rejected the request
 Необходимо разрешение на анализ записей|Потрібен дозвіл на аналіз записів|Permission is required to analyze entries
 Для начала нужно хотя бы три записи|Для початку потрібно хоча б три записи|At least three entries are needed to start
+Прикрепить фото|Додати фото|Attach photo
+Выбранное фото|Вибране фото|Selected photo
+Убрать фото|Прибрати фото|Remove photo
+Дождись ответа Собеседника|Дочекайся відповіді Співрозмовника|Wait for the Companion's reply
+Выбери фотографию|Вибери фотографію|Choose a photo
+Фото больше 20 МБ|Фото більше 20 МБ|Photo is larger than 20 MB
+Заменить уже прикреплённое фото?|Замінити вже додане фото?|Replace the attached photo?
+Фото из дневника. Напиши или произнеси вопрос. Фото отправится только после подтверждения.|Фото зі щоденника. Напиши або промов запитання. Фото буде надіслано лише після підтвердження.|Photo from the journal. Type or speak a question. The photo is sent only after confirmation.
+Фото прикреплено. Напиши или произнеси вопрос. Фото отправится только после подтверждения.|Фото додано. Напиши або промов запитання. Фото буде надіслано лише після підтвердження.|Photo attached. Type or speak a question. The photo is sent only after confirmation.
+Фото не выбрано|Фото не вибрано|No photo selected
+Обсудить с Собеседником|Обговорити зі Співрозмовником|Discuss with Companion
+Не удалось выбрать фото|Не вдалося вибрати фото|Couldn't select the photo
+Отправить выбранное фото в OpenAI вместе с вопросом? Изображение не будет добавлено в дневник или сохранено в истории чата.|Надіслати вибране фото в OpenAI разом із запитанням? Зображення не буде додано до щоденника чи збережено в історії чату.|Send the selected photo to OpenAI with your question? The image will not be added to your journal or saved in chat history.
+Что видно на этом фото?|Що видно на цьому фото?|What is visible in this photo?
+[Фото приложено к этому сообщению]|[Фото додано до цього повідомлення]|[Photo attached to this message]
+Нужно разрешение на передачу фото|Потрібен дозвіл на передавання фото|Permission is required to send the photo
 `;
   const dict=new Map();
   for(const line of rows.trim().split('\n')){

@@ -229,7 +229,24 @@
       const status = document.createElement('div');
       status.className = 'small photo-ai-status';
 
-      box.append(btn, result, status);
+      const discuss = document.createElement('button');
+      discuss.type = 'button';
+      discuss.textContent = 'Обсудить с Собеседником';
+      discuss.style.marginTop = '6px';
+      discuss.onclick = async () => {
+        if (!window.ZerkaloChatPhoto) return;
+        discuss.disabled = true;
+        try {
+          const item = await record(id);
+          if (!item?.blob?.type?.startsWith('image/')) throw new Error('Фото не найдено');
+          window.ZerkaloChatPhoto.attachDiary(item.blob);
+        } catch(error) {
+          status.textContent = error.message || 'Не удалось выбрать фото';
+        } finally {
+          discuss.disabled = false;
+        }
+      };
+      box.append(btn, discuss, result, status);
       host.append(box);
 
       btn.onclick = () => analyse(id);
@@ -249,6 +266,7 @@
     }
   }
 window.ZerkaloPhotoAnalysis = {
+  prepareImage: jpeg,
   getDescription: async id => {
     if (document.getElementById('diaryAccess')?.checked !== true) {
       return '';
