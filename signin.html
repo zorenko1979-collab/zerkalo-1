@@ -26,8 +26,9 @@ button{width:100%;font:600 16px/1.3 system-ui;border:0;border-radius:28px;min-he
 button:disabled{opacity:.5;cursor:wait}
 button.secondary{background:transparent;border:1px solid #d5d0c4;color:#344c40;margin-top:8px}
 button:focus-visible{outline:2px solid #986040;outline-offset:2px}
-.languages{display:flex;gap:6px;justify-content:center;margin-bottom:28px}
-.languages button{width:auto;flex:1;min-height:37px;background:transparent;border:1px solid #d5d0c4;color:#344c40;font-size:13px;margin:0;padding:7px 8px;border-radius:20px}
+.languages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:28px}
+.languages button{width:100%;min-width:0;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:transparent;border:1px solid #d5d0c4;color:#344c40;font-size:clamp(11px,3.3vw,13px);margin:0;padding:7px 2px;border-radius:20px}
+.zk-flag{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:23px;line-height:1.15;flex:none}
 .languages button[aria-pressed=true]{background:#344c40;color:#fffaf0;border-color:#344c40}
 #status{font-size:14px;min-height:22px;margin:18px 0 0;color:#80573e}
 .privacy{font-size:13px;line-height:1.55;border-top:1px solid #ded9cd;padding-top:16px;margin:28px 0 0;text-align:left}
@@ -37,7 +38,7 @@ button:focus-visible{outline:2px solid #986040;outline-offset:2px}
 <body>
 <main>
 <div class="brand"><img src="/icons/zerkalo-logo.webp" alt="">ЗЕРКАЛО</div>
-<div class="languages" role="group" aria-label="Язык интерфейса"><button type="button" data-zk-lang="ru" lang="ru">Русский</button><button type="button" data-zk-lang="uk" lang="uk">Українська</button><button type="button" data-zk-lang="en" lang="en">English</button></div>
+<div class="languages" role="group" aria-label="Язык интерфейса"><button type="button" data-zk-lang="ru" lang="ru"><span class="zk-flag" aria-hidden="true">🇷🇺</span><span>Русский</span></button><button type="button" data-zk-lang="uk" lang="uk"><span class="zk-flag" aria-hidden="true">🇺🇦</span><span>Українська</span></button><button type="button" data-zk-lang="en" lang="en"><span class="zk-flag" aria-hidden="true">🇬🇧</span><span>English</span></button></div>
 <h1>Войди в ЗЕРКАЛО</h1>
 <p>Введи email, чтобы получить одноразовый код. Пароль не нужен.</p>
 <form id="sendForm">
