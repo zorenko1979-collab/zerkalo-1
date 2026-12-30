@@ -342,6 +342,11 @@ IndexedDB недоступна|IndexedDB недоступна|IndexedDB unavaila
 Источники:|Джерела:|Sources:
 Старые сообщения без дат сохранены, но не вошли в анализ.|Старі повідомлення без дат збережено, але вони не ввійшли до аналізу.|Undated older messages are kept but excluded from analysis.
 Что я замечаю сейчас|Що я помічаю зараз|What I notice now
+Повторяющееся наблюдение|Повторюване спостереження|Recurring observation
+Возможная связь|Можливий зв’язок|Possible connection
+Сопоставление периодов|Зіставлення періодів|Period comparison
+Пока не вижу достаточно обоснованных связей. Продолжай записывать наблюдения — со временем могут появиться новые связи.|Поки не бачу достатньо обґрунтованих зв’язків. Продовжуй записувати спостереження — з часом можуть з’явитися нові зв’язки.|I don't see sufficiently supported connections yet. Keep recording observations — new connections may emerge over time.
+Пока не вижу достаточно обоснованных связей. Попробуй выбрать более длинный период или вернуться к анализу позже.|Поки не бачу достатньо обґрунтованих зв’язків. Спробуй вибрати довший період або повернутися до аналізу пізніше.|I don't see sufficiently supported connections yet. Try a longer period or return to the analysis later.
 На чём основано|На чому засновано|Based on
 Предыдущий ·|Попередній ·|Previous ·
 Текущий ·|Поточний ·|Current ·

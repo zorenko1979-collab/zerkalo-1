@@ -180,15 +180,18 @@
         : 'Я пока не вижу изменения между этими периодами, которое мог бы подтвердить твоими записями.';
       intro=tr(intro); if(!fresh.length)intro+=' '+tr('Попробуй взять более длинный период.');
     }else if(!insights.length){
-      intro='Пока не вижу связи, которую могу подтвердить. Попробуй выбрать более длинный период или вернуться к анализу, когда накопится больше наблюдений.';
+      intro=periods[0].start===null
+        ? 'Пока не вижу достаточно обоснованных связей. Продолжай записывать наблюдения — со временем могут появиться новые связи.'
+        : 'Пока не вижу достаточно обоснованных связей. Попробуй выбрать более длинный период или вернуться к анализу позже.';
     }else if(comparison&&Math.max(...countsByPeriod)>2*Math.min(...countsByPeriod)){
       intro='В этих периодах очень разное количество записей, поэтому сравнение пока предварительное.';
     }
     return {insights:insights.length?insights:fresh,fresh:fresh.length>0,intro:tr(intro)};
   }
+  const findingKind = p => ({recurring:'Повторяющееся наблюдение',connection:'Возможная связь',comparison:'Сопоставление периодов'})[p.kind]||'';
   function formatFinding(p){
-    const evidence=[...new Set(p.evidence.map(e=>sourceName(e.source)+' '+prettyDate(e.date)))].join('; ');
-    return (p.title?p.title+'\n':'')+p.observation+
+    const evidence=[...new Set(p.evidence.map(e=>sourceName(e.source)+' '+new Date(e.date).toLocaleString(window.ZerkaloI18n.locale())))].join('; ');
+    return (findingKind(p)?tr(findingKind(p))+'\n':'')+(p.title?p.title+'\n':'')+p.observation+
       (p.uncertainty?'\n'+tr('Что пока неясно: ')+p.uncertainty:'')+
       (p.reflection?'\n'+p.reflection:'')+
       '\n'+tr('Основания: ')+evidence;
@@ -311,9 +314,10 @@
       if(view.fresh)result.append(el('h3','Что я замечаю сейчас','zk-analysis-section-title'));
       for(const pattern of view.insights){
         const card=el('article','','pattern zk-insight');
+        if(findingKind(pattern))card.append(el('p',tr(findingKind(pattern)),'small'));
         if(pattern.title)card.append(el('h3',pattern.title,'zk-insight-title'));
         card.append(el('p',pattern.observation,'zk-insight-text'));
-        if(pattern.uncertainty)card.append(el('p',pattern.uncertainty,'zk-insight-uncertainty'));
+        if(pattern.uncertainty)card.append(el('p',tr('Что пока неясно: ')+pattern.uncertainty,'zk-insight-uncertainty'));
         if(pattern.reflection)card.append(el('p',pattern.reflection,'zk-insight-reflection'));
         const details=el('details');
         details.append(el('summary','На чём основано'));
