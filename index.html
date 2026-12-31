@@ -254,6 +254,20 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
   #zkWelcome[open] .zk-launch-logo{display:none}
 }
 </style>
+<style id="zk-development-style">
+#zkDevelopment{margin-top:16px}
+#zkDevelopment h3{margin:0 0 4px}
+#zkDevelopment .zk-dev-intro{margin:0 0 10px}
+#zkDevelopment .zk-dev-row{box-sizing:border-box;width:100%;min-height:49px;display:flex;align-items:center;gap:12px;text-align:start;margin:0;padding:10px 2px;background:transparent;border:0;border-top:1px solid var(--zk-line,rgba(127,127,127,.25));border-radius:0;color:inherit;font:inherit;font-size:15px;cursor:pointer}
+#zkDevelopment .zk-dev-row svg{width:21px;height:21px;flex:none;color:var(--zk-accent,currentColor)}
+#zkDevelopment .zk-dev-row svg:last-child{width:15px;height:15px;margin-left:auto;opacity:.65}
+#zkDevelopment .zk-dev-row[aria-expanded=true] svg:last-child{transform:rotate(90deg)}
+#zkDevelopment .zk-dev-row:focus-visible{outline:2px solid var(--zk-accent,#527663);outline-offset:2px}
+#zkDevelopment .zk-dev-form{padding:8px 0 12px}
+#zkDevelopment .zk-dev-form[hidden],#zkDevelopment #zkDevStatus[hidden]{display:none!important}
+#zkDevelopment textarea{width:100%;min-height:100px;resize:vertical}
+#zkDevelopment #zkDevStatus{margin:8px 0 0;overflow-wrap:anywhere}
+</style>
 </head>
 <body>
 <dialog id="zkWelcome" aria-labelledby="zkWelcomeTitle" aria-describedby="zkWelcomeIntro">
@@ -532,7 +546,23 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
         Сохранять профили на этом устройстве
       </label>
       <button id="newConversation" type="button">➕ Новый разговор</button>
-      <details class="card zk-support"><summary>Поддержать ЗЕРКАЛО</summary><p class="note">Поддержка проекта добровольная и помогает его развивать.</p><p class="note">Ссылка для добровольной поддержки пока не подключена.</p></details>
+      <section class="card zk-development" id="zkDevelopment" data-zk-raw aria-labelledby="zkDevelopmentTitle">
+  <h3 id="zkDevelopmentTitle" data-dev-text="title">Развитие проекта</h3>
+  <p class="note zk-dev-intro" data-dev-text="intro">Помоги ЗЕРКАЛУ стать лучше.</p>
+  <button class="zk-dev-row" type="button" id="zkDevFeedback" aria-expanded="false" aria-controls="zkDevForm"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.7 8.2H4l1.8-4A8.2 8.2 0 0 1 3 9.5C3 5.5 7.1 2.7 12 2.7c5 0 9 3.6 9 8.8Z"/><path d="M8 11h8"/></svg><span data-dev-text="feedback">Предложить улучшение</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+  <form id="zkDevForm" class="zk-dev-form" hidden>
+    <label for="zkDevMessage" data-dev-text="messageLabel">Твоё предложение или замечание</label>
+    <textarea id="zkDevMessage" rows="4" maxlength="2000" required data-dev-placeholder="placeholder" placeholder="Что стоит изменить?"></textarea>
+    <p class="note" data-dev-text="privacy">Личные записи и переписка не прикрепляются. Не добавляй чувствительные данные.</p>
+    <p class="note" id="zkDevDestination"></p>
+    <button type="submit" id="zkDevSubmit">Скопировать предложение</button>
+  </form>
+  <button class="zk-dev-row" type="button" id="zkDevReview"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg><span data-dev-text="review">Оставить отзыв</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+  <button class="zk-dev-row" type="button" id="zkDevShare"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.4 6.6-3.8m-6.6 7 6.6 3.8"/></svg><span data-dev-text="share">Рекомендовать другу</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+  <button class="zk-dev-row" type="button" id="zkDevSupport"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 5.8a4.5 4.5 0 0 0-6.4 0L12 7.6l-1.8-1.8a4.5 4.5 0 1 0-6.4 6.4L12 20l8.2-7.8a4.5 4.5 0 0 0 0-6.4Z"/></svg><span data-dev-text="support">Поддержать проект</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+  <p class="note zk-dev-intro" data-dev-text="voluntary">Поддержка добровольная и не открывает платные функции.</p>
+  <p class="note" id="zkDevStatus" role="status" aria-live="polite" hidden></p>
+</section>
     </div>
 
     <!-- ===== Записи и инструменты (перенесено без изменений) ===== -->
@@ -1955,6 +1985,55 @@ scrollChat();
   <script src="photo-analysis.js?v=chat-photo-2"></script>
   <script src="chat-photo.js?v=account-2"></script>
 
+<script id="zk-development-script">
+(() => {
+  'use strict';
+  // Fill with public project contacts before publishing. Never use personal account metadata as a feedback recipient.
+  const config = Object.freeze({feedbackEmail:'',playUrl:'',supportUrl:'',publicUrl:''});
+  const root = document.getElementById('zkDevelopment');
+  if (!root) return;
+  const $ = id => document.getElementById(id);
+  const strings = {
+    ru:{title:'Развитие проекта',intro:'Помоги ЗЕРКАЛУ стать лучше.',feedback:'Предложить улучшение',review:'Оставить отзыв',share:'Рекомендовать другу',support:'Поддержать проект',messageLabel:'Твоё предложение или замечание',placeholder:'Что стоит изменить?',privacy:'Личные записи и переписка не прикрепляются. Не добавляй чувствительные данные.',voluntary:'Поддержка добровольная и не открывает платные функции.',copy:'Скопировать предложение',mail:'Открыть письмо',feedbackPending:'Почта проекта пока не подключена. Можно скопировать предложение.',feedbackReady:'Откроется почтовое приложение. Ты сам решаешь, отправлять ли письмо.',copied:'Предложение скопировано.',copyFail:'Автоматически скопировать не удалось. Выдели и скопируй текст вручную.',reviewPending:'Отзывы в Google Play станут доступны после публикации приложения.',supportPending:'Ссылка для добровольной поддержки пока не подключена.',shareTitle:'ЗЕРКАЛО — спутник для самопознания',shareCopied:'Ссылка скопирована.',previewNotice:'Это ссылка на текущую тестовую версию.',shareFail:'Не удалось поделиться ссылкой. Скопируй её вручную:',subject:'Предложение для ЗЕРКАЛА'},
+    uk:{title:'Розвиток проєкту',intro:'Допоможи ДЗЕРКАЛУ стати кращим.',feedback:'Запропонувати покращення',review:'Залишити відгук',share:'Порадити другу',support:'Підтримати проєкт',messageLabel:'Твоя пропозиція або зауваження',placeholder:'Що варто змінити?',privacy:'Особисті записи та листування не додаються. Не додавай чутливі дані.',voluntary:'Підтримка добровільна й не відкриває платних функцій.',copy:'Скопіювати пропозицію',mail:'Відкрити лист',feedbackPending:'Пошта проєкту ще не підключена. Можна скопіювати пропозицію.',feedbackReady:'Відкриється поштовий застосунок. Ти сам вирішуєш, чи надсилати лист.',copied:'Пропозицію скопійовано.',copyFail:'Не вдалося скопіювати автоматично. Виділи і скопіюй текст вручну.',reviewPending:'Відгуки в Google Play стануть доступними після публікації застосунку.',supportPending:'Посилання для добровільної підтримки ще не підключено.',shareTitle:'ДЗЕРКАЛО — супутник для самопізнання',shareCopied:'Посилання скопійовано.',previewNotice:'Це посилання на поточну тестову версію.',shareFail:'Не вдалося поділитися посиланням. Скопіюй його вручну:',subject:'Пропозиція для ДЗЕРКАЛА'},
+    en:{title:'Project development',intro:'Help MIRROR get better.',feedback:'Suggest an improvement',review:'Leave a review',share:'Recommend to a friend',support:'Support the project',messageLabel:'Your suggestion or feedback',placeholder:'What could be improved?',privacy:'Personal diary entries and chats are never attached. Avoid sensitive information.',voluntary:'Support is voluntary and does not unlock paid features.',copy:'Copy suggestion',mail:'Open email draft',feedbackPending:'Project email is not configured yet. You can copy your suggestion.',feedbackReady:'Your email app will open. You decide whether to send the message.',copied:'Suggestion copied.',copyFail:'Automatic copying failed. Select and copy the text manually.',reviewPending:'Google Play reviews will be available after the app is published.',supportPending:'The voluntary support link is not configured yet.',shareTitle:'MIRROR — a companion for self-discovery',shareCopied:'Link copied.',previewNotice:'This link is for the current test version.',shareFail:'Sharing failed. Copy the link manually:',subject:'Suggestion for MIRROR'}
+  };
+  const t = () => strings[window.ZerkaloI18n?.lang?.() || document.documentElement.lang] || strings.ru;
+  function show(text) { $('zkDevStatus').textContent=text; $('zkDevStatus').hidden=!text; }
+  function textRefresh() {
+    const l=t();
+    root.querySelectorAll('[data-dev-text]').forEach(el=>el.textContent=l[el.dataset.devText]);
+    root.querySelectorAll('[data-dev-placeholder]').forEach(el=>el.placeholder=l[el.dataset.devPlaceholder]);
+    $('zkDevDestination').textContent=config.feedbackEmail?l.feedbackReady:l.feedbackPending;
+    $('zkDevSubmit').textContent=config.feedbackEmail?l.mail:l.copy;
+    show('');
+  }
+  function webUrl(value) {try{const url=new URL(value);return url.protocol==='https:'?url.href:'';}catch(_){return '';}}
+  async function copy(value) {
+    if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(value);return true;}catch(_){}}
+    const input=document.createElement('textarea');input.value=value;input.readOnly=true;input.style.position='fixed';input.style.opacity='0';root.append(input);input.select();let ok=false;try{ok=document.execCommand('copy');}catch(_){}input.remove();return ok;
+  }
+  $('zkDevFeedback').addEventListener('click',()=>{
+    const form=$('zkDevForm');form.hidden=!form.hidden;$('zkDevFeedback').setAttribute('aria-expanded',String(!form.hidden));show('');if(!form.hidden)$('zkDevMessage').focus();
+  });
+  $('zkDevForm').addEventListener('submit',async event=>{
+    event.preventDefault();const message=$('zkDevMessage').value.trim();if(!message)return;
+    const l=t();
+    if(config.feedbackEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(config.feedbackEmail)){
+      location.href='mailto:'+config.feedbackEmail+'?subject='+encodeURIComponent(l.subject)+'&body='+encodeURIComponent(message);
+    }else{show(await copy(message)?l.copied:l.copyFail);}
+  });
+  $('zkDevReview').addEventListener('click',()=>{const url=webUrl(config.playUrl);if(url)window.open(url,'_blank','noopener,noreferrer');else show(t().reviewPending);});
+  $('zkDevSupport').addEventListener('click',()=>{const url=webUrl(config.supportUrl);if(url)window.open(url,'_blank','noopener,noreferrer');else show(t().supportPending);});
+  $('zkDevShare').addEventListener('click',async()=>{
+    const l=t();const published=webUrl(config.publicUrl);const url=published||location.origin+'/';
+    const text=l.shareTitle+(published?'':' — '+l.previewNotice);
+    if(navigator.share){try{await navigator.share({title:l.shareTitle,text,url});return;}catch(err){if(err?.name==='AbortError')return;}}
+    show((await copy(url)?l.shareCopied:l.shareFail+' '+url)+(published?'':' '+l.previewNotice));
+  });
+  textRefresh();document.addEventListener('zerkalo:language',textRefresh);
+})();
+</script>
 </body>
 </html>
 
