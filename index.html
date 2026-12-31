@@ -511,9 +511,11 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
         <option value="freedom">Опыт свободной жизни</option>
       </select>
       <label for="individualityFile">🧬 Индивидуальность</label>
-      <input id="individualityFile" type="file" accept=".json" multiple>
-      <div id="individualityStatus"></div>
+      <input id="individualityFile" type="file" accept=".json,application/json" multiple>
+      <div id="individualityStatus" role="status"></div>
       <div id="profileList"></div>
+      <div id="individualityActive" class="small"></div>
+      <div id="individualityRequestStatus" class="small" role="status"></div>
       <div class="card">
         <h3>🧬 Мой цифровой опыт</h3>
         <label>
@@ -666,6 +668,17 @@ const CHAT_KEY='zerkalo1_chat';
 let chatHistory=[];
 let individualityProfile = null;
   const PROFILES_KEY = 'zerkalo_profiles_v1';
+const activeIndividualityProfiles = (items=individualityProfile||[]) => items
+  .filter(item=>item.enabled!==false).map(({name,profile})=>({name,profile}));
+const profilePayloadFits = items => JSON.stringify(activeIndividualityProfiles(items)).length<=120000;
+function displayProfileState(resetRequest=false) {
+  const total=(individualityProfile||[]).length;
+  const active=activeIndividualityProfiles().length;
+  $('individualityActive').textContent=total?'Активных профилей: '+active+' из '+total:'';
+  if(resetRequest)$('individualityRequestStatus').textContent='';
+  if(total&&!$('rememberProfiles').checked && !$('individualityRequestStatus').textContent)
+    $('individualityRequestStatus').textContent='Профили действуют до перезагрузки страницы. Для сохранения включи соответствующий переключатель.';
+}
 
 function saveProfiles() {
   try {
@@ -684,7 +697,7 @@ function saveProfiles() {
 }
 
 $('rememberProfiles').addEventListener(
-  'change', saveProfiles
+  'change', () => { saveProfiles(); displayProfileState(true); }
 );
 try {
   const saved = window.ZerkaloStorage.getItem(PROFILES_KEY);
@@ -717,7 +730,14 @@ function renderProfiles() {
 
     check.onchange = () => {
       item.enabled = check.checked;
-saveProfiles();
+      if(check.checked&&!profilePayloadFits(individualityProfile)){
+        check.checked=false;item.enabled=false;
+        $('individualityStatus').textContent='❌ Слишком большой профиль индивидуальности';
+      }else{
+        $('individualityStatus').textContent='';
+        saveProfiles();
+      }
+      displayProfileState(true);
     };
 
     const remove = document.createElement('button');
@@ -735,20 +755,20 @@ $('individualityStatus').textContent =
     const name=document.createElement('span'); name.dataset.zkRaw=''; name.textContent=' '+item.name+' '; row.append(check,name,remove);
     list.appendChild(row);
   });
-  }
+  displayProfileState(true);
+}
 $('individualityFile').addEventListener('change', async (e) => {
   try {
     const files = Array.from(e.target.files);
     if (!files.length) return;
 
-    const added = await Promise.all(
-      files.map(async (file) => ({
-        name: file.name,
-        size: file.size,
-        enabled: true,
-        profile: JSON.parse(await file.text())
-      }))
-    );
+    const added = await Promise.all(files.map(async file=>{
+      let profile;
+      try{profile=JSON.parse((await file.text()).replace(/^\uFEFF/,''));}
+      catch(_){throw new Error('Не удалось прочитать JSON-профиль');}
+      if(!profile||typeof profile!=='object')throw new Error('Некорректный профиль индивидуальности');
+      return {name:file.name,size:file.size,enabled:true,profile};
+    }));
 
     const combined = [
       ...(individualityProfile || []),
@@ -760,6 +780,7 @@ $('individualityFile').addEventListener('change', async (e) => {
       throw new Error('Превышен лимит профилей');
     }
 
+    if(!profilePayloadFits(combined))throw new Error('Слишком большой профиль индивидуальности');
     individualityProfile = combined;
     renderProfiles();
 
@@ -921,11 +942,12 @@ function saveMemoryUpdate(updated, replacing, expected) {
     window.ZerkaloStorage.setItem(MY_EXPERIENCE_KEY, JSON.stringify(updated));
     const check = JSON.parse(window.ZerkaloStorage.getItem(MY_EXPERIENCE_KEY));
     if (JSON.stringify(check) !== JSON.stringify(updated)) throw new Error('verification');
-    const before = myExperience.length;
     myExperience = updated;
     $('experienceCount').textContent = 'Накоплено наблюдений: ' + myExperience.length;
     if ($('experienceList').childNodes.length) $('showExperience').click();
-    memoryStatus((replacing ? '✅ Память обновлена: ' : '✅ Наблюдение сохранено: ') + before + ' → ' + updated.length);
+    // Automatic additions stay visible in the settings counter, not as a
+    // technical status under the conversational reply. Keep explicit review feedback.
+    memoryStatus(replacing ? 'Память обновлена.' : '');
     return true;
   } catch (err) {
     memoryStatus('❌ Не удалось подтвердить сохранение. Обнови страницу и проверь наблюдения.');
@@ -1066,10 +1088,7 @@ const sendRequest = () => window.ZerkaloAccount.request('/api/chat', {
     collectExperience: collecting,
     memoryActions: true,
     experienceProfile: $('experienceProfile')?.value || 'clean',
-    individualityProfile: (individualityProfile || [])
-      .some(item => item.enabled !== false)
-      ? individualityProfile.filter(item => item.enabled !== false)
-      : null
+    individualityProfile: activeIndividualityProfiles()
   })
 });
 
@@ -1083,6 +1102,9 @@ let response = await sendRequest();
 
     if(typeof data?.reply!=='string'||!data.reply.trim()){
       throw new Error('Ответ не получен');
+    }
+    if(Number.isInteger(data.activeProfileCount)&&data.activeProfileCount>=0){
+      $('individualityRequestStatus').textContent='В последний запрос передано профилей: '+data.activeProfileCount;
     }
 
     }
