@@ -304,6 +304,30 @@ body.zk-mirror-active #zkMirrorControls{display:flex;flex:none;align-items:cente
 #zkMirrorControls button[aria-pressed=true]{color:#a9e3c3;background:#b6ebc620}
 #zkMirrorControls button:disabled{opacity:.55;cursor:default}
 @media(max-height:500px){body.zk-mirror-active #zkMirrorControls{margin-bottom:calc(var(--safe-b) + 4px);padding:3px 12px}#zkMirrorControls button{min-height:44px}body.zk-mirror-active.zk-mirror-text #stage{flex-basis:58%;max-height:58%}}
+
+/* Plain-language explanations on settings and data screens. */
+#sheet .zk-guide-note{font-size:13px;line-height:1.48;color:var(--zk-muted,#aeb6ae);margin:6px 0 10px;overflow-wrap:anywhere}
+#sheet .zk-guide-memory h3,#sheet .zk-guide-data h3{font-size:16px;margin:0 0 8px}
+#sheet .zk-guide-memory .switch,#sheet .zk-guide-advanced .switch{margin:9px 0 3px;color:var(--zk-ink,currentColor);align-items:center}
+#sheet .zk-guide-memory .switch input,#sheet .zk-guide-advanced .switch input{flex:none;accent-color:var(--zk-accent,#527663)}
+#sheet .zk-guide-memory #experienceCount{font-weight:500;margin:9px 0 6px}
+#sheet .zk-guide-advanced{padding:0;overflow:hidden}
+#sheet .zk-guide-advanced summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 13px;cursor:pointer;font-size:15px;font-weight:600;min-height:52px}
+#sheet .zk-guide-advanced summary::-webkit-details-marker{display:none}
+#sheet .zk-guide-advanced summary svg{width:23px;height:23px;flex:none;transition:transform .15s}
+#sheet .zk-guide-advanced[open] summary svg{transform:rotate(180deg)}
+#sheet .zk-guide-advanced summary:focus-visible{outline:2px solid var(--zk-accent,currentColor);outline-offset:-3px;border-radius:12px}
+#sheet .zk-guide-summary-content{display:flex;flex-direction:column;gap:3px;min-width:0}
+#sheet #individualityActive{font-weight:400;color:var(--zk-muted,currentColor);opacity:1}
+#sheet #individualityActive:empty{display:none}
+#sheet .zk-guide-advanced-body{border-top:1px solid var(--zk-line,#3c4740);padding:4px 13px 9px}
+#sheet .zk-guide-advanced-body>label:not(.switch){font-weight:600;color:var(--zk-ink,currentColor);margin-top:15px}
+#sheet .zk-guide-action+ .zk-guide-action{border-top:1px solid var(--zk-line,#3c4740);padding-top:8px;margin-top:8px}
+#sheet .zk-guide-data .zk-guide-action button{margin:3px 0 0;min-height:48px;font-size:15px}
+#sheet #zkBackupLimit{border-top:1px solid var(--zk-line,#3c4740);padding-top:10px;margin-bottom:0}
+#sheet .zk-guide-delete .danger{opacity:1;color:var(--zk-danger,#a54b40);border-color:var(--zk-line,#74665f)}
+body[data-design-theme="dark"] #sheet .zk-guide-delete .danger,body[data-design-theme="wallpaper"] #sheet .zk-guide-delete .danger{color:#f0b3aa}
+@media(prefers-reduced-motion:reduce){#sheet .zk-guide-advanced summary svg{transition:none}}
 </style>
 </head>
 <body>
@@ -555,34 +579,48 @@ body.zk-mirror-active #zkMirrorControls{display:flex;flex:none;align-items:cente
   });
 })();
 </script>
-      <label for="experienceProfile">📂 ОПЫТ</label>
-      <select id="experienceProfile">
-        <option value="clean">Чистый ИИ</option>
-        <option value="demo">Опыт предпринимателя</option>
-        <option value="freedom">Опыт свободной жизни</option>
-      </select>
-      <label for="individualityFile">🧬 Индивидуальность</label>
-      <input id="individualityFile" type="file" accept=".json,application/json" multiple>
-      <div id="individualityStatus" role="status"></div>
-      <div id="profileList"></div>
-      <div id="individualityActive" class="small"></div>
-      <div id="individualityRequestStatus" class="small" role="status"></div>
-      <div class="card">
-        <h3>🧬 Мой цифровой опыт</h3>
-        <label>
-          <input type="checkbox" id="collectExperience">
-          Автоматически накапливать опыт
+      <section class="card zk-guide-memory">
+        <h3 data-zk-guide="memoryTitle" data-zk-raw>Личная память</h3>
+        <p class="note zk-guide-note" data-zk-guide="memoryInfo" data-zk-raw>ЗЕРКАЛО может сохранять наблюдения о твоих привычках, ценностях и реакциях.</p>
+        <label class="switch">
+          <span data-zk-guide="memoryToggle" data-zk-raw>Накапливать и использовать наблюдения</span>
+          <input type="checkbox" id="collectExperience" aria-describedby="zkMemoryOff">
         </label>
+        <p id="zkMemoryOff" class="note zk-guide-note" data-zk-guide="memoryOff" data-zk-raw>Если выключить, наблюдения перестанут учитываться, но не удалятся.</p>
         <div id="experienceCount">Накоплено наблюдений: 0</div>
-        <button id="showExperience" type="button">Посмотреть мой опыт</button>
-        <button id="exportExperience" type="button">Скачать мой цифровой профиль</button>
+        <button id="showExperience" type="button" data-zk-guide="memoryView" data-zk-raw>Посмотреть мои наблюдения</button>
+        <button id="exportExperience" type="button" aria-describedby="zkMemoryExportInfo" data-zk-guide="memoryExport" data-zk-raw>Скачать мой цифровой профиль</button>
+        <p id="zkMemoryExportInfo" class="note zk-guide-note" data-zk-guide="memoryExportInfo" data-zk-raw>Файл содержит твои наблюдения, а не весь дневник и переписку. Он может содержать личные сведения.</p>
         <div id="experienceList"></div>
-      </div>
-      <label>
-        <input type="checkbox" id="rememberProfiles">
-        Сохранять профили на этом устройстве
-      </label>
-      <button id="newConversation" type="button">➕ Новый разговор</button>
+      </section>
+      <details class="card zk-guide-advanced" id="zkAdvancedProfiles">
+        <summary>
+          <span class="zk-guide-summary-content"><span data-zk-guide="advanced" data-zk-raw>Дополнительные возможности</span><span id="individualityActive" class="small"></span></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 10 4 4 4-4"/></svg>
+        </summary>
+        <div class="zk-guide-advanced-body">
+          <label for="experienceProfile" data-zk-guide="builtin" data-zk-raw>Дополнительный опыт</label>
+          <p id="zkBuiltInInfo" class="note zk-guide-note" data-zk-guide="builtinInfo" data-zk-raw>Выбери готовый жизненный опыт, который ЗЕРКАЛО будет учитывать в ответах. Загруженные ниже профили действуют отдельно.</p>
+          <select id="experienceProfile" aria-describedby="zkBuiltInInfo">
+            <option value="clean" data-zk-guide="builtinNone" data-zk-raw>Без встроенного опыта</option>
+            <option value="demo">Опыт предпринимателя</option>
+            <option value="freedom">Опыт свободной жизни</option>
+          </select>
+          <label for="individualityFile" data-zk-guide="profiles" data-zk-raw>Подключение цифровых профилей</label>
+          <p id="zkProfilesInfo" class="note zk-guide-note" data-zk-guide="profilesInfo" data-zk-raw>Загрузи файл JSON с дополнительным опытом, знаниями или особенностями общения. Галочки включают и отключают отдельные профили.</p>
+          <input id="individualityFile" type="file" accept=".json,application/json" multiple aria-describedby="zkProfilesInfo">
+          <div id="individualityStatus" role="status"></div>
+          <div id="profileList"></div>
+          <div id="individualityRequestStatus" class="small" role="status"></div>
+          <label class="switch">
+            <span data-zk-guide="profilesRemember" data-zk-raw>Сохранять подключённые профили на устройстве</span>
+            <input type="checkbox" id="rememberProfiles" aria-describedby="zkRememberInfo">
+          </label>
+          <p id="zkRememberInfo" class="note zk-guide-note" data-zk-guide="profilesRememberInfo" data-zk-raw>Если не включать, подключённые профили будут действовать только до обновления страницы.</p>
+        </div>
+      </details>
+      <button id="newConversation" type="button" aria-describedby="zkNewChatInfo">➕ Новый разговор</button>
+      <p id="zkNewChatInfo" class="note zk-guide-note" data-zk-guide="newChatInfo" data-zk-raw>Начать общение с чистого листа. Предыдущий разговор остаётся в архиве для анализа.</p>
       <section class="card zk-development" id="zkDevelopment" data-zk-raw aria-labelledby="zkDevelopmentTitle">
   <h3 id="zkDevelopmentTitle" data-dev-text="title">Развитие проекта</h3>
   <p class="note zk-dev-intro" data-dev-text="intro">Помоги ЗЕРКАЛУ стать лучше.</p>
@@ -616,16 +654,33 @@ body.zk-mirror-active #zkMirrorControls{display:flex;flex:none;align-items:cente
         <button id="cancel">Отмена</button>
       </div>
       <button class="wide" id="send">📤 Передать записи для анализа</button>
-      <div class="tools">
-        <button id="backup">💾 Скачать резервную копию</button>
-        <button id="restore">📥 Восстановить записи</button>
-      </div>
+      <section class="card zk-guide-data">
+        <h3 data-zk-guide="backupHeading" data-zk-raw>Резервная копия дневника</h3>
+        <div class="zk-guide-action">
+          <button id="backup" type="button" aria-describedby="zkBackupInfo zkBackupLimit" data-zk-guide="backup" data-zk-raw>Сохранить дневник</button>
+          <p id="zkBackupInfo" class="note zk-guide-note" data-zk-guide="backupInfo" data-zk-raw>Скачать файл JSON с записями для хранения или переноса на другое устройство.</p>
+        </div>
+        <div class="zk-guide-action">
+          <button id="restore" type="button" aria-describedby="zkRestoreInfo zkBackupLimit" data-zk-guide="restore" data-zk-raw>Восстановить дневник</button>
+          <p id="zkRestoreInfo" class="note zk-guide-note" data-zk-guide="restoreInfo" data-zk-raw>Добавляет текст и даты записей из файла к текущему дневнику. Дубликаты возможны.</p>
+        </div>
+        <p id="zkBackupLimit" class="note zk-guide-note" data-zk-guide="backupLimit" data-zk-raw>Важно: переписка, фотографии, личная память и настройки из этой копии не восстанавливаются.</p>
+      </section>
       <input id="file" type="file" accept=".json,application/json" hidden>
       <div class="status" id="status" aria-live="polite"></div>
       <div id="result"></div>
       <div id="entries"></div>
-      <button class="danger" id="clear">Удалить все записи дневника</button>
-      <button class="danger" id="clearConversations" type="button">Удалить историю общения</button>
+      <section class="card zk-guide-data zk-guide-delete">
+        <h3 data-zk-guide="deleteHeading" data-zk-raw>Удаление данных</h3>
+        <div class="zk-guide-action">
+          <button class="danger" id="clear" type="button" aria-describedby="zkDeleteJournalInfo">Удалить все записи дневника</button>
+          <p id="zkDeleteJournalInfo" class="note zk-guide-note" data-zk-guide="deleteJournalInfo" data-zk-raw>Удаляет записи дневника. Переписка и личные наблюдения останутся.</p>
+        </div>
+        <div class="zk-guide-action">
+          <button class="danger" id="clearConversations" type="button" aria-describedby="zkDeleteChatInfo">Удалить историю общения</button>
+          <p id="zkDeleteChatInfo" class="note zk-guide-note" data-zk-guide="deleteChatInfo" data-zk-raw>Удаляет переписку и архив разговоров для анализа. Дневник и личные наблюдения останутся.</p>
+        </div>
+      </section>
     </div>
 
   </div>
@@ -2176,6 +2231,22 @@ scrollChat();
     show((await copy(url)?l.shareCopied:l.shareFail+' '+url)+(published?'':' '+l.previewNotice));
   });
   textRefresh();document.addEventListener('zerkalo:language',textRefresh);
+})();
+</script>
+<script id="zk-guide-localization">
+(() => {
+  'use strict';
+  const strings={"memoryTitle":["Личная память","Особиста пам’ять","Personal memory"],"memoryInfo":["ЗЕРКАЛО может сохранять наблюдения о твоих привычках, ценностях и реакциях.","ДЗЕРКАЛО може зберігати спостереження про твої звички, цінності й реакції.","MIRROR can save observations about your habits, values and reactions."],"memoryToggle":["Накапливать и использовать наблюдения","Накопичувати та використовувати спостереження","Collect and use observations"],"memoryOff":["Если выключить, наблюдения перестанут учитываться, но не удалятся.","Якщо вимкнути, спостереження більше не враховуватимуться, але не видаляться.","Turning this off stops using observations without deleting them."],"memoryView":["Посмотреть мои наблюдения","Переглянути мої спостереження","View my observations"],"memoryExport":["Скачать мой цифровой профиль","Завантажити мій цифровий профіль","Download my digital profile"],"memoryExportInfo":["Файл содержит твои наблюдения, а не весь дневник и переписку. Он может содержать личные сведения.","Файл містить твої спостереження, а не весь щоденник і листування. Він може містити особисті відомості.","This file contains your observations, not your full journal or conversations. It may contain personal information."],"advanced":["Дополнительные возможности","Додаткові можливості","Advanced options"],"builtin":["Дополнительный опыт","Додатковий досвід","Additional experience"],"builtinInfo":["Выбери готовый жизненный опыт, который ЗЕРКАЛО будет учитывать в ответах. Загруженные ниже профили действуют отдельно.","Обери готовий життєвий досвід, який ДЗЕРКАЛО враховуватиме у відповідях. Завантажені нижче профілі діють окремо.","Choose built-in life experience for MIRROR to consider in its replies. Profiles uploaded below are independent."],"builtinNone":["Без встроенного опыта","Без вбудованого досвіду","No built-in experience"],"profiles":["Подключение цифровых профилей","Підключення цифрових профілів","Connect digital profiles"],"profilesInfo":["Загрузи файл JSON с дополнительным опытом, знаниями или особенностями общения. Галочки включают и отключают отдельные профили.","Завантаж файл JSON з додатковим досвідом, знаннями або особливостями спілкування. Позначки вмикають і вимикають окремі профілі.","Upload a JSON file containing additional experience, knowledge or communication preferences. Use the checkboxes to enable or disable individual profiles."],"profilesRemember":["Сохранять подключённые профили на устройстве","Зберігати підключені профілі на пристрої","Keep connected profiles on this device"],"profilesRememberInfo":["Если не включать, подключённые профили будут действовать только до обновления страницы.","Якщо не вмикати, підключені профілі діятимуть лише до оновлення сторінки.","If disabled, connected profiles last only until the page is refreshed."],"newChatInfo":["Начать общение с чистого листа. Предыдущий разговор остаётся в архиве для анализа.","Почати спілкування з чистого аркуша. Попередня розмова залишається в архіві для аналізу.","Start a fresh conversation. The previous conversation remains in the archive for analysis."],"backupHeading":["Резервная копия дневника","Резервна копія щоденника","Journal backup"],"backup":["Сохранить дневник","Зберегти щоденник","Save journal"],"backupInfo":["Скачать файл JSON с записями для хранения или переноса на другое устройство.","Завантажити файл JSON із записами для зберігання або перенесення на інший пристрій.","Download a JSON file with entries for safekeeping or transferring to another device."],"restore":["Восстановить дневник","Відновити щоденник","Restore journal"],"restoreInfo":["Добавляет текст и даты записей из файла к текущему дневнику. Дубликаты возможны.","Додає текст і дати записів із файлу до поточного щоденника. Можливі дублікати.","Adds entry text and dates from the file to your current journal. Duplicates are possible."],"backupLimit":["Важно: переписка, фотографии, личная память и настройки из этой копии не восстанавливаются.","Важливо: листування, фотографії, особиста пам’ять і налаштування з цієї копії не відновлюються.","Important: conversations, photos, personal memory and settings are not restored from this backup."],"deleteHeading":["Удаление данных","Видалення даних","Delete data"],"deleteJournalInfo":["Удаляет записи дневника. Переписка и личные наблюдения останутся.","Видаляє записи щоденника. Листування й особисті спостереження залишаться.","Deletes journal entries. Conversations and personal observations are kept."],"deleteChatInfo":["Удаляет переписку и архив разговоров для анализа. Дневник и личные наблюдения останутся.","Видаляє листування й архів розмов для аналізу. Щоденник та особисті спостереження залишаться.","Deletes conversations and the archive used for analysis. Journal entries and personal observations are kept."]};
+  function refresh(){
+    const lang=window.ZerkaloI18n?.lang?.()||'ru';
+    const index=lang==='uk'?1:lang==='en'?2:0;
+    document.querySelectorAll('[data-zk-guide]').forEach(el=>{
+      const value=strings[el.dataset.zkGuide]?.[index];
+      if(value&&el.textContent!==value)el.textContent=value;
+    });
+  }
+  refresh();
+  document.addEventListener('zerkalo:language',refresh);
 })();
 </script>
 </body>
