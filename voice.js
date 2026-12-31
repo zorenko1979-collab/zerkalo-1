@@ -79,8 +79,13 @@ body.voice-on #voicebar{display:flex}
   const setState = (st, text, sub) => {
     bar.dataset.st = st;
     $('voiceText').innerHTML = '';
-    $('voiceText').append(text || '');
-    if (sub) { const s = document.createElement('small'); s.textContent = sub; $('voiceText').append(s); }
+    // Hide recognized words in the full-screen reflection, not the voice state or error.
+    if(st==='hearing' && /^Слышу:/.test(text||'')){
+      const full=document.createElement('span');full.className='zk-voice-transcript';full.textContent=text;
+      const short=document.createElement('span');short.className='zk-voice-short';short.textContent='Слышу…';
+      $('voiceText').append(full,short);
+    }else $('voiceText').append(text || '');
+    if (sub) { const s = document.createElement('small'); s.textContent = sub; if(/^«/.test(sub))s.className='zk-voice-transcript'; $('voiceText').append(s); }
   };
   const modeLabel = () => (V.mode === 'quality' ? 'Качественный голос' : (V.note ? 'Бесплатный голос (' + V.note.replace(/\.$/, '').toLowerCase() + ')' : 'Бесплатный голос') + ' · язык: ' + LANG_BY[langCode()]);
 
@@ -219,12 +224,14 @@ body.voice-on #voicebar{display:flex}
   }
 
   // Проверка кода доступа без расхода: пустой запрос к озвучке (сервер отвечает 400 «нет текста», если код принят)
-  async function paidAuth() {
+  async function paidAuth(g) {
     try {
       const r = await voiceFetch(API.tts, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if(!V.on || g!==V.gen)return false;
       dlog('auth', r.status);
       if(r.status===402||r.status===503){
         const data=await r.json().catch(()=>({}));
+        if(!V.on || g!==V.gen)return false;
         if(data.code==='trial_expired'||data.code==='plan_unavailable'){
           paidUnavailable(data.code,data.error);return false;
         }
@@ -246,16 +253,22 @@ body.voice-on #voicebar{display:flex}
     P.audio.src = SILENCE;
     P.audio.play().catch(e => { if (e.name !== 'AbortError') dlog('разблокировка звука:', e.name); });
   }
-  async function paidStart() {
-    P.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    P.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    await P.ctx.resume();
-    const src = P.ctx.createMediaStreamSource(P.stream);
+  async function paidStart(g) {
+    const acquired = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    // Permission can be granted after the user exits the mirror. Never retain stale tracks.
+    if(!V.on || g!==V.gen){acquired.getTracks().forEach(t=>t.stop());return false;}
+    P.stream = acquired;
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    P.ctx = ctx;
+    await ctx.resume();
+    if(!V.on || g!==V.gen)return false;
+    const src = ctx.createMediaStreamSource(acquired);
     P.an = P.ctx.createAnalyser(); P.an.fftSize = 1024; src.connect(P.an);
     P.buf = new Float32Array(P.an.fftSize);
     P.mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
     unlockAudio();
     P.timer = setInterval(vadTick, 50);
+    return true;
   }
   function paidStop() {
     clearInterval(P.timer); P.timer = null;
@@ -599,24 +612,25 @@ body.voice-on #voicebar{display:flex}
       return;
     }
     if (V.mode === 'quality') unlockAudio(); // тоже синхронно
-    V.on = true; V.gen++; V.note = '';
+    V.on = true; const g=++V.gen; V.note = '';
     dlog('voice.js 2.23, start mode=' + V.mode, 'lang=' + S.lang, 'pause=' + S.pause, 'rate=' + S.rate, 'IOS=' + IOS, 'FREE_OK=' + FREE_OK, 'PAID_OK=' + PAID_OK);
     document.body.classList.add('voice-on'); btn.classList.add('on');
     setState('thinking', 'Включаю микрофон…', modeLabel());
     try {
       // код доступа спрашиваем сразу, а не посреди первой фразы
       if (V.mode === 'quality') {
-        const permitted=await paidAuth();
-        if(!V.on)return;
+        const permitted=await paidAuth(g);
+        if(!V.on||g!==V.gen)return;
         if(!permitted&&!paidUnavailable('auth','Качественный голос недоступен.'))return;
       }
       if(window.ZerkaloAccount?.planStatus==='expired'){
         stop('Пробный период закончился. Дневник и резервные копии по-прежнему доступны.');return;
       }
-      if (V.mode === 'quality') await paidStart();
+      if (V.mode === 'quality') { if(!await paidStart(g))return; }
       else if (IOS) { bar.dataset.st = 'tap-go'; }
-      listen(V.gen);
+      listen(g);
     } catch (e) {
+      if(!V.on||g!==V.gen)return;
       stop(e && e.name === 'NotAllowedError' ? 'Нет доступа к микрофону. Разрешите микрофон для этого сайта.' : 'Не удалось включить микрофон.');
     }
   }
