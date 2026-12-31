@@ -267,6 +267,43 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
 #zkDevelopment .zk-dev-form[hidden],#zkDevelopment #zkDevStatus[hidden]{display:none!important}
 #zkDevelopment textarea{width:100%;min-height:100px;resize:vertical}
 #zkDevelopment #zkDevStatus{margin:8px 0 0;overflow-wrap:anywhere}
+
+/* Standalone mirror session; the selected journal theme stays unchanged. */
+#voiceText .zk-voice-short{display:none}
+body.zk-mirror-active:not(.zk-mirror-text) #voiceText .zk-voice-transcript{display:none!important}
+body.zk-mirror-active:not(.zk-mirror-text) #voiceText .zk-voice-short{display:inline}
+#zkMirrorControls,#zkMirrorNotice{display:none}
+#journalChatHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#zkMirrorEnter{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:44px;padding:8px 10px;border:1px solid var(--zk-line);border-radius:22px;background:var(--zk-soft);color:var(--zk-ink);font:inherit;font-size:13px;cursor:pointer}
+#zkMirrorEnter svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#zkMirrorEnter:focus-visible,#zkMirrorControls button:focus-visible{outline:2px solid #a4d1b7;outline-offset:3px}
+body.zk-mirror-active{background:#131a16!important;color-scheme:dark}
+body.zk-mirror-active #bg{display:block!important;background:#131a16!important}
+body.zk-mirror-active #bgVideo{display:block!important}
+body.zk-mirror-active #bgImage{display:none!important}
+body.zk-mirror-active #bgShade{background:linear-gradient(180deg,transparent 60%,rgba(5,12,8,.32) 100%)!important}
+body.zk-mirror-active #app{background:transparent!important;padding:var(--safe-t) clamp(10px,3vw,22px) 0}
+body.zk-mirror-active #app::before{content:"";flex:1 1 0;min-height:0}
+body.zk-mirror-active #minimalHead,body.zk-mirror-active #minimalNav,body.zk-mirror-active #journalChatHead,body.zk-mirror-active #minimalDiary,body.zk-mirror-active #minimalPatterns,body.zk-mirror-active #mirrorResume{display:none!important}
+body.zk-mirror-active:not(.zk-mirror-text) #stage,body.zk-mirror-active:not(.zk-mirror-text) #composer{display:none!important}
+body.zk-mirror-active.zk-mirror-text #stage{flex:0 1 48%;min-height:0;max-height:48%;background:var(--zk-panel,#1b2520);border:1px solid var(--zk-line);border-radius:18px;padding:8px 12px;overflow:hidden;margin-bottom:7px;justify-content:flex-end}
+body.zk-mirror-active.zk-mirror-text #composer{margin-bottom:7px;background:var(--zk-panel,#1b2520)!important}
+body.zk-mirror-active #composer #voiceBtn{display:none!important}
+body.zk-mirror-active #voicebar{flex:none;width:fit-content;min-width:0;max-width:min(100%,560px);margin:0 auto 8px;padding:7px 12px;background:rgba(15,23,19,.78)!important;color:#f5f7f4!important;border:1px solid #ffffff26!important;border-radius:22px!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important}
+body.zk-mirror-active #voiceText{font-size:13px;line-height:1.3;max-width:360px;overflow:hidden;overflow-wrap:anywhere}
+body.zk-mirror-active:not(.zk-mirror-text) #voiceText{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+body.zk-mirror-active:not(.zk-mirror-text) #voiceText small{white-space:normal;line-height:1.25}
+body.zk-mirror-active #voiceOrb{width:34px;height:34px;background:#b5cabe!important}
+body.zk-mirror-active #voicebar[data-st=hearing] #voiceOrb{background:#8be1bc!important}
+body.zk-mirror-active #voicebar[data-st=speaking] #voiceOrb{background:#aebff5!important}
+body.zk-mirror-active #voiceStop{display:none!important}
+body.zk-mirror-active #zkMirrorNotice:not([hidden]){display:block;flex:none;max-width:560px;max-height:7em;overflow:auto;overflow-wrap:anywhere;margin:0 auto 8px;padding:8px 12px;border-radius:14px;background:rgba(15,23,19,.85);font-size:13px;line-height:1.35;color:#fff;text-align:center}
+body.zk-mirror-active #zkMirrorControls{display:flex;flex:none;align-items:center;justify-content:center;gap:clamp(12px,5vw,36px);width:fit-content;max-width:100%;margin:0 auto calc(var(--safe-b) + 12px);padding:9px 17px;border:1px solid #ffffff26;border-radius:26px;background:rgba(15,23,19,.79);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#zkMirrorControls button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:64px;min-height:54px;padding:5px 4px;border:0;background:transparent;color:#fff;font:inherit;font-size:12px;cursor:pointer;border-radius:15px}
+#zkMirrorControls button svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#zkMirrorControls button[aria-pressed=true]{color:#a9e3c3;background:#b6ebc620}
+#zkMirrorControls button:disabled{opacity:.55;cursor:default}
+@media(max-height:500px){body.zk-mirror-active #zkMirrorControls{margin-bottom:calc(var(--safe-b) + 4px);padding:3px 12px}#zkMirrorControls button{min-height:44px}body.zk-mirror-active.zk-mirror-text #stage{flex-basis:58%;max-height:58%}}
 </style>
 </head>
 <body>
@@ -1539,6 +1576,7 @@ const TEXT_COLORS=['#252d29','#f0eade','#f2f4f3','#ffffff','#e8dcc4','#bfe3d6','
 const DEFAULTS={designTheme:'light',designTextCustom:false,bgMode:'image',prevMode:'image',bgImage:'forest',bgColor:'#1d2a2a',fontSize:16,textColor:'#f2f4f3',align:'left',pos:'bottom',hideFrame:false,hideLogo:false,hideStatus:false};
 
 let ui=loadUi();
+if(ui.bgMode==='mirror'){ui.bgMode=ui.prevMode==='color'?'color':'image';saveUi();}
 function loadUi(){
   try{
     const s=JSON.parse(window.ZerkaloStorage.getItem(UI_KEY)||'null');
@@ -1617,60 +1655,119 @@ async function showImage(){
   setLayer('image');
 }
 async function applyBg(){
-  if(ui.bgMode!=='mirror'||ui.designTheme!=='wallpaper')stopMirror();
+  stopMirror();
   $('mirrorResume').classList.remove('show');
   if(ui.bgMode==='color'){
     bgEl.style.background=ui.bgColor;
     setLayer('color');
-  }else if(ui.bgMode==='mirror'){
-    if(stream){setLayer('mirror');}
-    else{
-      // Камера сама не вмикається (iOS вимагає дії користувача): показуємо попередній фон і кнопку
-      if(ui.prevMode==='color'){bgEl.style.background=ui.bgColor;setLayer('color');}
-      else await showImage();
-      $('mirrorResume').classList.add('show');
-    }
   }else{
     await showImage();
   }
   syncControls();
 }
 
-/* ---------- режим дзеркала ---------- */
-let stream=null;
+/* ---------- standalone reflection / camera session ---------- */
+let stream=null, mirrorGeneration=0, mirrorPending=false, mirrorText=false;
+const mirrorActive=()=>document.body.classList.contains('zk-mirror-active');
+const mirrorLabels={
+  ru:{entry:'Зеркало',enter:'Открыть зеркало',mic:'Голос',micStart:'Включить голос',micStop:'Выключить голос',text:'Текст',show:'Показать переписку',hide:'Скрыть переписку',exit:'Выйти',exitLabel:'Выйти из зеркала',group:'Управление зеркалом',draft:'Сначала отправь или очисти черновик сообщения и фото.',unavailable:'Голос недоступен. Можно открыть переписку.',cameraEnded:'Камера отключилась.'},
+  uk:{entry:'Дзеркало',enter:'Відкрити дзеркало',mic:'Голос',micStart:'Увімкнути голос',micStop:'Вимкнути голос',text:'Текст',show:'Показати листування',hide:'Приховати листування',exit:'Вийти',exitLabel:'Вийти з дзеркала',group:'Керування дзеркалом',draft:'Спочатку надішли або очисти чернетку повідомлення й фото.',unavailable:'Голос недоступний. Можна відкрити листування.',cameraEnded:'Камера вимкнулася.'},
+  en:{entry:'Mirror',enter:'Open mirror',mic:'Voice',micStart:'Start voice',micStop:'Stop voice',text:'Text',show:'Show conversation',hide:'Hide conversation',exit:'Exit',exitLabel:'Exit mirror',group:'Mirror controls',draft:'Send or clear your draft and photo first.',unavailable:'Voice is unavailable. You can open the conversation.',cameraEnded:'The camera disconnected.'}
+};
+const mirrorT=()=>mirrorLabels[window.ZerkaloI18n?.lang?.()]||mirrorLabels.ru;
+const pendingMemory=()=>!$('memoryReview').hidden;
+function mirrorNotice(value){
+  const el=$('zkMirrorNotice');if(!el)return;
+  el.textContent=value||'';el.hidden=!value;
+}
+function syncMirrorButtons(){
+  const l=mirrorT(),on=document.body.classList.contains('voice-on');
+  const entry=$('zkMirrorEnter'),controls=$('zkMirrorControls');
+  if(!entry||!controls)return;
+  entry.querySelector('span').textContent=l.entry;
+  entry.setAttribute('aria-label',l.enter);
+  entry.disabled=mirrorPending;
+  controls.setAttribute('aria-label',l.group);
+  const mic=$('zkMirrorMic'),text=$('zkMirrorText'),exit=$('zkMirrorExit');
+  mic.querySelector('span').textContent=l.mic;mic.setAttribute('aria-label',on?l.micStop:l.micStart);mic.setAttribute('aria-pressed',String(on));
+  text.querySelector('span').textContent=l.text;text.setAttribute('aria-label',mirrorText?l.hide:l.show);text.setAttribute('aria-pressed',String(mirrorText));text.disabled=mirrorActive()&&pendingMemory();
+  exit.querySelector('span').textContent=l.exit;exit.setAttribute('aria-label',l.exitLabel);
+}
+function showMirrorText(show){
+  if(!mirrorActive())return;
+  const next=!!show||pendingMemory();
+  if(!next&&mirrorText){window.ZerkaloChatScroll?.leave();document.activeElement?.blur();}
+  mirrorText=next;
+  document.body.classList.toggle('zk-mirror-text',next);
+  if(next)requestAnimationFrame(()=>window.ZerkaloChatScroll?.enter());
+  syncMirrorButtons();
+}
 function stopMirror(){
+  const wasActive=mirrorActive();
+  mirrorGeneration++;mirrorPending=false;
+  if(wasActive){
+    if(mirrorText)window.ZerkaloChatScroll?.leave();
+    if(document.body.classList.contains('voice-on'))$('voiceStop')?.click();
+  }
+  document.body.classList.remove('zk-mirror-active','zk-mirror-text');
+  mirrorText=false;mirrorNotice('');
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
   const v=$('bgVideo');
   try{v.pause();}catch(e){}
   v.srcObject=null;
+  syncMirrorButtons();
+  if(wasActive&&document.body.dataset.minimalTab==='chat')requestAnimationFrame(()=>window.ZerkaloChatScroll?.enter());
+}
+function leaveMirror(){
+  void applyBg();
+  if(document.body.dataset.minimalTab==='chat')$('zkMirrorEnter')?.focus({preventScroll:true});
 }
 function mirrorFail(msg){
-  stopMirror();
+  void applyBg();
   $('mirrorMsg').textContent=msg;
-  if(ui.bgMode==='mirror'){ui.bgMode=ui.prevMode||'image';saveUi();}
-  applyBg();
   openSheet('paneLook');
 }
 async function startMirror(){
+  if(mirrorActive()||mirrorPending)return;
   $('mirrorMsg').textContent='';
   if(!window.isSecureContext){mirrorFail('Камера работает только по защищённому адресу (https).');return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){mirrorFail('Камера недоступна в этом браузере.');return;}
+  if(document.body.dataset.minimalTab!=='chat'){
+    document.querySelector('#minimalNav [data-tab="chat"]')?.click();
+    // A running diary recording must finish before entering another section.
+    if(document.body.dataset.minimalTab!=='chat')return;
+  }
+  if(document.body.classList.contains('voice-on'))$('voiceStop')?.click();
+  stopMirror();
+  const token=++mirrorGeneration;
+  mirrorPending=true;syncMirrorButtons();
   try{
-    stopMirror();
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});
+    const acquired=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});
+    if(token!==mirrorGeneration||document.hidden||document.body.dataset.minimalTab!=='chat'){
+      acquired.getTracks().forEach(t=>t.stop());return;
+    }
+    stream=acquired;
     const v=$('bgVideo');
-    v.muted=true;
-    v.setAttribute('playsinline','');
-    v.srcObject=stream;
-    await v.play().catch(()=>{});
-    if(ui.bgMode!=='mirror')ui.prevMode=ui.bgMode;
-    ui.bgMode='mirror';ui.designTheme='wallpaper';saveUi();applyText();
-    bgEl.style.background='';
-    setLayer('mirror');
+    v.muted=true;v.setAttribute('playsinline','');v.srcObject=stream;
+    // The video must be laid out before playback, including on iOS.
+    bgEl.style.background='';setLayer('mirror');
+    window.ZerkaloChatScroll?.leave();
+    mirrorText=false;
+    document.body.classList.add('zk-mirror-active');
+    document.body.classList.remove('zk-mirror-text');
+    await v.play();
+    if(token!==mirrorGeneration)return;
+    mirrorPending=false;
     $('mirrorResume').classList.remove('show');
-    syncControls();
+    closeSheet();syncControls();syncMirrorButtons();
+    showMirrorText(pendingMemory());
+    $('zkMirrorMic')?.focus({preventScroll:true});
+    acquired.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{
+      if(stream!==acquired)return;
+      leaveMirror();$('chatstatus').textContent=mirrorT().cameraEnded;
+    },{once:true}));
   }catch(e){
-    stream=null;
+    if(token!==mirrorGeneration)return;
     const n=e&&e.name;
     mirrorFail(
       n==='NotAllowedError'||n==='SecurityError'
@@ -1684,11 +1781,58 @@ async function startMirror(){
   }
 }
 $('mirrorResume').onclick=startMirror;
-// Свернули приложение или ушли со страницы: камеру выключаем
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&stream){stopMirror();applyBg();}
+  if(document.hidden&&(stream||mirrorPending||mirrorActive()))void applyBg();
 });
 window.addEventListener('pagehide',stopMirror);
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&(mirrorActive()||mirrorPending))leaveMirror();});
+new MutationObserver(()=>{
+  if((mirrorActive()||mirrorPending)&&document.body.dataset.minimalTab!=='chat')void applyBg();
+  syncMirrorButtons();
+}).observe(document.body,{attributes:true,attributeFilter:['data-minimal-tab','class']});
+new MutationObserver(()=>{
+  if(mirrorActive()&&pendingMemory())showMirrorText(true);
+  else syncMirrorButtons();
+}).observe($('memoryReview'),{attributes:true,attributeFilter:['hidden']});
+new MutationObserver(()=>{
+  if(mirrorActive()&&!document.body.classList.contains('voice-on')){
+    const status=$('chatstatus').textContent.trim();
+    if(status)mirrorNotice(status);
+  }
+}).observe($('chatstatus'),{childList:true,subtree:true,characterData:true});
+function installMirrorControls(){
+  if($('zkMirrorEnter')||!$('journalChatHead'))return;
+  const entry=document.createElement('button');
+  entry.id='zkMirrorEnter';entry.type='button';entry.setAttribute('data-zk-raw','');
+  entry.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5.5" y="2.5" width="13" height="19" rx="6.5"/><path d="m9 12 5-5m-3 8 4-4"/></svg><span></span>';
+  entry.onclick=startMirror;$('journalChatHead').append(entry);
+  const notice=document.createElement('div');
+  notice.id='zkMirrorNotice';notice.hidden=true;notice.setAttribute('data-zk-raw','');notice.setAttribute('role','status');
+  const controls=document.createElement('div');
+  controls.id='zkMirrorControls';controls.setAttribute('data-zk-raw','');controls.setAttribute('role','group');
+  controls.innerHTML='<button id="zkMirrorMic" type="button" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg><span></span></button><button id="zkMirrorText" type="button" aria-pressed="false" aria-controls="stage composer"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 4H4v12h4l4 4v-4h8zM8 8h8M8 12h5"/></svg><span></span></button><button id="zkMirrorExit" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H5v16h5m5-12 4 4-4 4m4-4H9"/></svg><span></span></button>';
+  $('app').append(notice,controls);
+  $('zkMirrorMic').onclick=()=>{
+    if(!mirrorActive()||mirrorPending)return;
+    mirrorNotice('');
+    if(document.body.classList.contains('voice-on')){$('voiceStop')?.click();return;}
+    if(pendingMemory()){showMirrorText(true);return;}
+    if($('chatmessage').value.trim()||window.ZerkaloChatPhoto?.current()||window.ZerkaloChatPhoto?.isPreparing()){
+      showMirrorText(true);mirrorNotice(mirrorT().draft);return;
+    }
+    const button=$('voiceBtn');
+    if(!button){mirrorNotice(mirrorT().unavailable);return;}
+    button.click();
+    syncMirrorButtons();
+  };
+  $('zkMirrorText').onclick=()=>showMirrorText(!mirrorText);
+  // Reading the transcript does not stop speech; switching to typing does.
+  $('chatmessage').addEventListener('focus',()=>{if(mirrorActive()&&document.body.classList.contains('voice-on'))$('voiceStop')?.click();});
+  $('zkMirrorExit').onclick=leaveMirror;
+  syncMirrorButtons();
+  document.addEventListener('zerkalo:language',syncMirrorButtons);
+}
+document.addEventListener('DOMContentLoaded',installMirrorControls,{once:true});
 
 /* ---------- текст и вид ---------- */
 function applyText(){
@@ -1736,7 +1880,7 @@ function mark(box,attr,val){
 }
 function syncControls(){
   mark($('designThemeSeg'),'theme',document.body.dataset.designTheme||'light');
-  mark($('bgModeSeg'),'mode',ui.bgMode);
+  mark($('bgModeSeg'),'mode',mirrorActive()?'mirror':ui.bgMode);
   mark($('bgThumbs'),'img',ui.bgMode==='image'?ui.bgImage:'');
   mark($('bgColors'),'v',ui.bgMode==='color'?ui.bgColor:'');
   mark($('textColors'),'v',document.documentElement.style.getPropertyValue('--chat-color')||ui.textColor);
@@ -1758,7 +1902,7 @@ $('designThemeSeg').onclick=e=>{
   ui.designTheme=b.dataset.theme;ui.designTextCustom=false;
   if(ui.designTheme!=='wallpaper')stopMirror();
   saveUi();applyText();
-  if(ui.designTheme==='wallpaper')applyBg();
+  applyBg();
 };
 $('bgModeSeg').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -1977,7 +2121,7 @@ fitViewport();
 scrollChat();
 })();
 </script>
-  <script src="voice.js?v=limits-1"></script>
+  <script src="voice.js?v=mirror-1"></script>
   <script src="minimal-ui.js?v=journal-3"></script>
   <script src="diary-voice.js?v=account-1"></script>
   <script src="patterns-ui.js?v=account-1"></script>
