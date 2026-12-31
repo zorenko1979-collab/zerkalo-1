@@ -269,6 +269,10 @@ vercel-live-feedback { display: none !important; visibility: hidden !important; 
 #zkDevelopment #zkDevStatus{margin:8px 0 0;overflow-wrap:anywhere}
 
 /* Standalone mirror session; the selected journal theme stays unchanged. */
+#zkMirrorEntryError{flex:none;width:100%;max-width:640px;margin:0 auto 8px;padding:10px 12px;border:1px solid var(--zk-line);border-radius:12px;background:var(--zk-soft);color:var(--zk-ink);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+#zkMirrorEntryError[hidden],body:not([data-minimal-tab="chat"]) #zkMirrorEntryError,body.zk-mirror-active #zkMirrorEntryError,#zkMirrorPlayback[hidden],body:not(.zk-mirror-active) #zkMirrorPlayback{display:none!important}
+body.zk-mirror-active #zkMirrorPlayback:not([hidden]){display:block;width:fit-content;max-width:100%;margin:0 auto 10px;padding:13px 20px;border:1px solid #ffffff40;border-radius:23px;background:#18241e;color:#fff;min-height:48px;font:inherit;cursor:pointer}
+
 #voiceText .zk-voice-short{display:none}
 body.zk-mirror-active:not(.zk-mirror-text) #voiceText .zk-voice-transcript{display:none!important}
 body.zk-mirror-active:not(.zk-mirror-text) #voiceText .zk-voice-short{display:inline}
@@ -1722,12 +1726,12 @@ async function applyBg(){
 }
 
 /* ---------- standalone reflection / camera session ---------- */
-let stream=null, mirrorGeneration=0, mirrorPending=false, mirrorText=false;
+let stream=null, mirrorGeneration=0, mirrorPending=false, mirrorText=false, mirrorNeedsPlay=false;
 const mirrorActive=()=>document.body.classList.contains('zk-mirror-active');
 const mirrorLabels={
-  ru:{entry:'Зеркало',enter:'Открыть зеркало',mic:'Голос',micStart:'Включить голос',micStop:'Выключить голос',text:'Текст',show:'Показать переписку',hide:'Скрыть переписку',exit:'Выйти',exitLabel:'Выйти из зеркала',group:'Управление зеркалом',draft:'Сначала отправь или очисти черновик сообщения и фото.',unavailable:'Голос недоступен. Можно открыть переписку.',cameraEnded:'Камера отключилась.'},
-  uk:{entry:'Дзеркало',enter:'Відкрити дзеркало',mic:'Голос',micStart:'Увімкнути голос',micStop:'Вимкнути голос',text:'Текст',show:'Показати листування',hide:'Приховати листування',exit:'Вийти',exitLabel:'Вийти з дзеркала',group:'Керування дзеркалом',draft:'Спочатку надішли або очисти чернетку повідомлення й фото.',unavailable:'Голос недоступний. Можна відкрити листування.',cameraEnded:'Камера вимкнулася.'},
-  en:{entry:'Mirror',enter:'Open mirror',mic:'Voice',micStart:'Start voice',micStop:'Stop voice',text:'Text',show:'Show conversation',hide:'Hide conversation',exit:'Exit',exitLabel:'Exit mirror',group:'Mirror controls',draft:'Send or clear your draft and photo first.',unavailable:'Voice is unavailable. You can open the conversation.',cameraEnded:'The camera disconnected.'}
+  ru:{entry:'Зеркало',enter:'Открыть зеркало',mic:'Голос',micStart:'Включить голос',micStop:'Выключить голос',text:'Текст',show:'Показать переписку',hide:'Скрыть переписку',exit:'Выйти',exitLabel:'Выйти из зеркала',group:'Управление зеркалом',draft:'Сначала отправь или очисти черновик сообщения и фото.',unavailable:'Голос недоступен. Можно открыть переписку.',cameraEnded:'Камера отключилась.',opening:'Камера…',play:'Показать отражение',playHelp:'Камера подключена. Нажми, чтобы запустить изображение.',playFail:'Камера подключилась, но браузер не запустил изображение. Попробуй открыть зеркало ещё раз в Chrome или Safari.',cancelled:'Запуск камеры отменён. Нажми «Зеркало», чтобы попробовать снова.'},
+  uk:{entry:'Дзеркало',enter:'Відкрити дзеркало',mic:'Голос',micStart:'Увімкнути голос',micStop:'Вимкнути голос',text:'Текст',show:'Показати листування',hide:'Приховати листування',exit:'Вийти',exitLabel:'Вийти з дзеркала',group:'Керування дзеркалом',draft:'Спочатку надішли або очисти чернетку повідомлення й фото.',unavailable:'Голос недоступний. Можна відкрити листування.',cameraEnded:'Камера вимкнулася.',opening:'Камера…',play:'Показати відображення',playHelp:'Камера підключена. Натисни, щоб запустити зображення.',playFail:'Камера підключилася, але браузер не запустив зображення. Спробуй відкрити дзеркало ще раз у Chrome або Safari.',cancelled:'Запуск камери скасовано. Натисни «Дзеркало», щоб спробувати ще раз.'},
+  en:{entry:'Mirror',enter:'Open mirror',mic:'Voice',micStart:'Start voice',micStop:'Stop voice',text:'Text',show:'Show conversation',hide:'Hide conversation',exit:'Exit',exitLabel:'Exit mirror',group:'Mirror controls',draft:'Send or clear your draft and photo first.',unavailable:'Voice is unavailable. You can open the conversation.',cameraEnded:'The camera disconnected.',opening:'Camera…',play:'Show reflection',playHelp:'The camera is connected. Tap to start the picture.',playFail:'The camera connected, but the browser could not start video. Try opening Mirror again in Chrome or Safari.',cancelled:'Camera startup cancelled. Tap Mirror to try again.'}
 };
 const mirrorT=()=>mirrorLabels[window.ZerkaloI18n?.lang?.()]||mirrorLabels.ru;
 const pendingMemory=()=>!$('memoryReview').hidden;
@@ -1735,15 +1739,21 @@ function mirrorNotice(value){
   const el=$('zkMirrorNotice');if(!el)return;
   el.textContent=value||'';el.hidden=!value;
 }
+function mirrorEntryError(value){
+  const el=$('zkMirrorEntryError');if(!el)return;
+  el.textContent=value||'';el.hidden=!value;
+}
 function syncMirrorButtons(){
   const l=mirrorT(),on=document.body.classList.contains('voice-on');
   const entry=$('zkMirrorEnter'),controls=$('zkMirrorControls');
   if(!entry||!controls)return;
-  entry.querySelector('span').textContent=l.entry;
+  entry.querySelector('span').textContent=mirrorPending&&!mirrorNeedsPlay?l.opening:l.entry;
   entry.setAttribute('aria-label',l.enter);
   entry.disabled=mirrorPending;
+  const playback=$('zkMirrorPlayback');if(playback){playback.textContent=l.play;playback.hidden=!mirrorNeedsPlay;}
+  const mic=$('zkMirrorMic');if(mic)mic.disabled=mirrorPending||mirrorNeedsPlay;
   controls.setAttribute('aria-label',l.group);
-  const mic=$('zkMirrorMic'),text=$('zkMirrorText'),exit=$('zkMirrorExit');
+  const text=$('zkMirrorText'),exit=$('zkMirrorExit');
   mic.querySelector('span').textContent=l.mic;mic.setAttribute('aria-label',on?l.micStop:l.micStart);mic.setAttribute('aria-pressed',String(on));
   text.querySelector('span').textContent=l.text;text.setAttribute('aria-label',mirrorText?l.hide:l.show);text.setAttribute('aria-pressed',String(mirrorText));text.disabled=mirrorActive()&&pendingMemory();
   exit.querySelector('span').textContent=l.exit;exit.setAttribute('aria-label',l.exitLabel);
@@ -1759,7 +1769,7 @@ function showMirrorText(show){
 }
 function stopMirror(){
   const wasActive=mirrorActive();
-  mirrorGeneration++;mirrorPending=false;
+  mirrorGeneration++;mirrorPending=false;mirrorNeedsPlay=false;
   if(wasActive){
     if(mirrorText)window.ZerkaloChatScroll?.leave();
     if(document.body.classList.contains('voice-on'))$('voiceStop')?.click();
@@ -1780,11 +1790,43 @@ function leaveMirror(){
 function mirrorFail(msg){
   void applyBg();
   $('mirrorMsg').textContent=msg;
-  openSheet('paneLook');
+  // The chat entry control remains the retry button. Do not send the user to another section.
+  if(document.body.dataset.minimalTab==='chat'){
+    closeSheet();
+    mirrorEntryError(window.ZerkaloI18n?.t?.(msg)||msg);
+  }
+}
+function mirrorReady(acquired,token){
+  if(token!==mirrorGeneration||stream!==acquired)return;
+  mirrorPending=false;mirrorNeedsPlay=false;mirrorNotice('');
+  $('mirrorResume').classList.remove('show');
+  closeSheet();syncControls();syncMirrorButtons();
+  showMirrorText(pendingMemory());
+  $('zkMirrorMic')?.focus({preventScroll:true});
+}
+async function playMirror(acquired,token,manual=false){
+  if(token!==mirrorGeneration||stream!==acquired)return;
+  const v=$('bgVideo');
+  let timer;
+  try{
+    // Some browsers restrict play() after an asynchronous permission prompt.
+    // A separate, explicit tap is available if autoplay does not start.
+    await Promise.race([Promise.resolve(v.play()),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(new Error('Camera playback timeout')),5000);
+    })]);
+    if(token!==mirrorGeneration||stream!==acquired)return;
+    mirrorReady(acquired,token);
+  }catch(e){
+    if(token!==mirrorGeneration||stream!==acquired)return;
+    if(!v.paused&&v.readyState>=2){mirrorReady(acquired,token);return;}
+    if(manual){mirrorFail(mirrorT().playFail);return;}
+    mirrorNeedsPlay=true;mirrorPending=false;mirrorNotice(mirrorT().playHelp);syncMirrorButtons();
+    $('zkMirrorPlayback')?.focus({preventScroll:true});
+  }finally{clearTimeout(timer);}
 }
 async function startMirror(){
   if(mirrorActive()||mirrorPending)return;
-  $('mirrorMsg').textContent='';
+  $('mirrorMsg').textContent='';mirrorEntryError('');
   if(!window.isSecureContext){mirrorFail('Камера работает только по защищённому адресу (https).');return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){mirrorFail('Камера недоступна в этом браузере.');return;}
   if(document.body.dataset.minimalTab!=='chat'){
@@ -1797,30 +1839,31 @@ async function startMirror(){
   const token=++mirrorGeneration;
   mirrorPending=true;syncMirrorButtons();
   try{
-    const acquired=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});
+    let acquired;
+    try{acquired=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:1280},height:{ideal:720}},audio:false});}
+    catch(err){
+      if(err?.name!=='OverconstrainedError'||token!==mirrorGeneration)throw err;
+      acquired=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'}},audio:false});
+    }
     if(token!==mirrorGeneration||document.hidden||document.body.dataset.minimalTab!=='chat'){
       acquired.getTracks().forEach(t=>t.stop());return;
     }
     stream=acquired;
     const v=$('bgVideo');
-    v.muted=true;v.setAttribute('playsinline','');v.srcObject=stream;
-    // The video must be laid out before playback, including on iOS.
+    v.defaultMuted=true;v.muted=true;v.autoplay=true;v.playsInline=true;v.setAttribute('playsinline','');
+    // Make the video visible before setting the media stream and starting playback.
     bgEl.style.background='';setLayer('mirror');
     window.ZerkaloChatScroll?.leave();
     mirrorText=false;
     document.body.classList.add('zk-mirror-active');
     document.body.classList.remove('zk-mirror-text');
-    await v.play();
-    if(token!==mirrorGeneration)return;
-    mirrorPending=false;
-    $('mirrorResume').classList.remove('show');
     closeSheet();syncControls();syncMirrorButtons();
-    showMirrorText(pendingMemory());
-    $('zkMirrorMic')?.focus({preventScroll:true});
+    v.srcObject=acquired;
     acquired.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{
       if(stream!==acquired)return;
-      leaveMirror();$('chatstatus').textContent=mirrorT().cameraEnded;
+      leaveMirror();mirrorEntryError(mirrorT().cameraEnded);
     },{once:true}));
+    await playMirror(acquired,token);
   }catch(e){
     if(token!==mirrorGeneration)return;
     const n=e&&e.name;
@@ -1831,13 +1874,19 @@ async function startMirror(){
           ?'Фронтальная камера не найдена.'
           :n==='NotReadableError'
             ?'Камера занята другим приложением.'
-            :'Не удалось включить камеру.'
+            :n==='AbortError'
+              ?mirrorT().cancelled
+              :'Не удалось включить камеру.'
     );
   }
 }
 $('mirrorResume').onclick=startMirror;
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&(stream||mirrorPending||mirrorActive()))void applyBg();
+  if(document.hidden&&(stream||mirrorPending||mirrorActive())){
+    const wasPending=mirrorPending;
+    void applyBg();
+    if(wasPending&&document.body.dataset.minimalTab==='chat')mirrorEntryError(mirrorT().cancelled);
+  }
 });
 window.addEventListener('pagehide',stopMirror);
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&(mirrorActive()||mirrorPending))leaveMirror();});
@@ -1861,14 +1910,24 @@ function installMirrorControls(){
   entry.id='zkMirrorEnter';entry.type='button';entry.setAttribute('data-zk-raw','');
   entry.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5.5" y="2.5" width="13" height="19" rx="6.5"/><path d="m9 12 5-5m-3 8 4-4"/></svg><span></span>';
   entry.onclick=startMirror;$('journalChatHead').append(entry);
+  const entryError=document.createElement('p');
+  entryError.id='zkMirrorEntryError';entryError.hidden=true;entryError.setAttribute('role','alert');entryError.setAttribute('data-zk-raw','');
+  $('journalChatHead').after(entryError);
+  const playback=document.createElement('button');
+  playback.id='zkMirrorPlayback';playback.type='button';playback.hidden=true;playback.setAttribute('data-zk-raw','');
+  playback.onclick=()=>{
+    if(!mirrorActive()||!mirrorNeedsPlay||!stream)return;
+    mirrorPending=true;mirrorNeedsPlay=false;syncMirrorButtons();
+    void playMirror(stream,mirrorGeneration,true);
+  };
   const notice=document.createElement('div');
   notice.id='zkMirrorNotice';notice.hidden=true;notice.setAttribute('data-zk-raw','');notice.setAttribute('role','status');
   const controls=document.createElement('div');
   controls.id='zkMirrorControls';controls.setAttribute('data-zk-raw','');controls.setAttribute('role','group');
   controls.innerHTML='<button id="zkMirrorMic" type="button" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg><span></span></button><button id="zkMirrorText" type="button" aria-pressed="false" aria-controls="stage composer"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 4H4v12h4l4 4v-4h8zM8 8h8M8 12h5"/></svg><span></span></button><button id="zkMirrorExit" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H5v16h5m5-12 4 4-4 4m4-4H9"/></svg><span></span></button>';
-  $('app').append(notice,controls);
+  $('app').append(playback,notice,controls);
   $('zkMirrorMic').onclick=()=>{
-    if(!mirrorActive()||mirrorPending)return;
+    if(!mirrorActive()||mirrorPending||mirrorNeedsPlay)return;
     mirrorNotice('');
     if(document.body.classList.contains('voice-on')){$('voiceStop')?.click();return;}
     if(pendingMemory()){showMirrorText(true);return;}
