@@ -214,6 +214,21 @@
       tr(view.intro),view.fresh?tr('Что я замечаю сейчас (не сравнение с прошлым)'):'',
       ...view.insights.map(formatFinding)].filter(Boolean).join('\n\n');
   }
+  function completedRecord(data,notes,periods,undated){
+    const pick = items => (Array.isArray(items)?items:[]).slice(0,3).map(p=>({
+      kind:p.kind,title:p.title,observation:p.observation,uncertainty:p.uncertainty,reflection:p.reflection,
+      evidence:p.evidence.map(e=>({date:e.date,source:e.source,text:e.text}))
+    }));
+    return {id:crypto.randomUUID(),analysedAt:Date.now(),readAt:null,
+      periods:periods.map(p=>({start:p.start,end:p.end})),
+      notes:notes.map(n=>({t:n.t,source:n.source})),undated,
+      data:{patterns:pick(data.patterns),currentPatterns:pick(data.currentPatterns)}};
+  }
+  async function saveRecord(record){
+    if(!window.ZerkaloPatternsArchive)throw new Error('Archive unavailable');
+    await window.ZerkaloPatternsArchive.save(record);
+    document.dispatchEvent(new CustomEvent('zerkalo:analysis-saved',{detail:{id:record.id}}));
+  }
   async function analyseChat(message, entries, periods) {
     if (!allowed()) return tr('Для анализа дневника в разговоре включи «Доступ ИИ к дневнику и медиа» в настройках. Можно также запустить анализ отдельно во вкладке «Закономерности».');
     const {notes,undated} = await snapshot(entries,periods,true,allowed);
@@ -222,7 +237,11 @@
     if(sourceCounts(notes).chat>0&&!confirm(consentText(notes)))return tr('Анализ отменён.');
     const data = await request(notes,periods,message,allowed);
     if (!data) return tr('Анализ отменён.');
-    return analysisText(data,notes,periods,undated);
+    const record=completedRecord(data,notes,periods,undated);
+    const answer=analysisText(record.data,record.notes,record.periods,record.undated,record.analysedAt);
+    if(!window.ZerkaloPatternsArchive)return answer;
+    try{await saveRecord(record);return answer;}
+    catch(_){return answer+'\n\n'+tr('Не удалось сохранить анализ в архиве. Скопируй результат, чтобы не потерять его.');}
   }
 
   window.ZerkaloDiaryAnalysis = Object.freeze({parse,range,summary,issue,indexOfPeriod,analyseChat});
@@ -262,35 +281,191 @@
     period.value==='90'?range('month',3,compare.checked):range('day',Number(period.value),compare.checked);
   const sourceInfo=el('div','Дневник и твои сообщения из Собеседника','small');
   sourceInfo.style.cssText='margin:0 0 12px';
-  button.before(label,period,compareLabel,rangeInfo,sourceInfo);
+  const tabs=el('div','','zk-archive-tabs');
+  const currentTab=el('button','Текущий анализ'),archiveTab=el('button','Архив закономерностей');
+  currentTab.type=archiveTab.type='button';
+  tabs.append(currentTab,archiveTab);
+  const controls=el('div','','zk-analysis-controls'), status=el('p','','zk-analysis-note');
+  status.setAttribute('role','status');
+  button.before(tabs,controls);
+  controls.append(label,period,compareLabel,rangeInfo,sourceInfo,button,status);
+  const archivePanel=el('section','','zk-archive-panel');
+  archivePanel.hidden=true;
+  result.after(archivePanel);
+  const exportButton=document.getElementById('send');
   button.onclick=null;
   result.setAttribute('aria-live','polite');
   result.replaceChildren();
-
-  function show(message){
-    const card=el('div',message,'pattern');
-    card.style.whiteSpace='pre-line';
-    result.replaceChildren(card);
+  let rows=[],latest=null,latestSaved=false,opened=null,mode='current',busy=false,loadVersion=0,archivedError=false,archiveLoaded=false;
+  function show(message){status.textContent=message;}
+  function localText(tag,value,cls){
+    const node=el(tag,value,cls);
+    node.dataset.zkRaw='';
+    return node;
   }
-  function refresh(reset=true){
+  function refresh(){
     if(period.value==='all') compare.checked=false;
-    compare.disabled=period.value==='all';
+    compare.disabled=busy||period.value==='all';
     rangeInfo.textContent=selectedPeriods().map((p,i)=>
       (compare.checked?(i?tr('Предыдущий: '):tr('Текущий: ')):'')+periodLabel(p)).join('\n');
     button.textContent=compare.checked?'Сравнить периоды':'Найти закономерности';
-    if(reset)result.replaceChildren();
   }
-  let lastAnalysisMeta=null;
+  function renderAnalysis(target,record){
+    const {data,notes,periods,undated,analysedAt}=record;
+    const view=unpack(data,notes,periods);
+    const numbers=counts(notes,periods);
+    const sourceDetails=el('details','','zk-analysis-sources');
+    sourceDetails.append(el('summary',periods.length===2
+      ? 'Источники: '+numbers[0]+' сейчас · '+numbers[1]+' раньше'
+      : 'Источники: '+notes.length+' · дневник и общение'));
+    const info=localText('div',summary(notes,periods),'small');
+    info.style.whiteSpace='pre-line';
+    sourceDetails.append(info);
+    const meta=localText('div',analysisMeta(analysedAt,notes,periods),'zk-analysis-meta');
+    target.replaceChildren(meta,sourceDetails);
+    if(undated>0)target.append(el('p','Старые сообщения без дат сохранены, но не вошли в анализ.','zk-analysis-note'));
+    if(view.intro)target.append(localText('p',view.intro,'zk-analysis-lead'));
+    if(view.fresh)target.append(el('h3','Что я замечаю сейчас','zk-analysis-section-title'));
+    for(const pattern of view.insights){
+      const card=el('article','','pattern zk-insight');
+      if(findingKind(pattern))card.append(localText('p',tr(findingKind(pattern)),'small'));
+      if(pattern.title)card.append(el('h3',pattern.title,'zk-insight-title'));
+      card.append(el('p',pattern.observation,'zk-insight-text'));
+      if(pattern.uncertainty)card.append(el('p',tr('Что пока неясно: ')+pattern.uncertainty,'zk-insight-uncertainty'));
+      if(pattern.reflection)card.append(el('p',pattern.reflection,'zk-insight-reflection'));
+      const details=el('details');
+      details.append(el('summary','На чём основано'));
+      for(const entry of pattern.evidence){
+        const source=el('div','','card');
+        const group=periods.length===2&&!view.fresh?(indexOfPeriod(Date.parse(entry.date),periods)===1?tr('Предыдущий · '):tr('Текущий · ')):'';
+        source.append(localText('div',group+sourceName(entry.source)+' · '+new Date(entry.date).toLocaleString(window.ZerkaloI18n.locale()),'date'));
+        const quote=localText('div',entry.text);
+        quote.style.whiteSpace='pre-wrap';
+        source.append(quote);
+        details.append(source);
+      }
+      card.append(details);
+      target.append(card);
+    }
+    if(window.ZerkaloCopyButton)target.append(window.ZerkaloCopyButton(analysisText(data,notes,periods,undated,analysedAt),'Скопировать анализ','zk-analysis-copy'));
+  }
+  function renderCurrent(){
+    if(latest)renderAnalysis(result,latest);
+    else result.replaceChildren();
+  }
+  function syncTabs(){
+    currentTab.setAttribute('aria-pressed',String(mode==='current'));
+    archiveTab.setAttribute('aria-pressed',String(mode==='archive'));
+    archiveTab.disabled=busy;
+    controls.hidden=result.hidden=mode!=='current';
+    if(exportButton)exportButton.hidden=mode!=='current';
+    archivePanel.hidden=mode!=='archive';
+  }
+  const archiveAction=(label,action,cls)=>{
+    const b=el('button',label,cls);b.type='button';b.addEventListener('click',action);return b;
+  };
+  function archiveMessage(message){
+    archivePanel.prepend(el('p',message,'zk-analysis-note'));
+  }
+  function listArchive(){
+    opened=null;
+    archivePanel.replaceChildren();
+    if(archivedError){
+      archivePanel.append(el('p','Не удалось открыть архив. Попробуй ещё раз.','zk-analysis-note'),
+        archiveAction('Повторить',reloadArchive));
+      return;
+    }
+    if(!archiveLoaded){archivePanel.append(el('p','Открываю архив…','zk-analysis-note'));return;}
+    if(!rows.length){
+      archivePanel.append(el('p','Архив пока пуст. Следующий завершённый анализ появится здесь автоматически.','zk-analysis-note'));return;
+    }
+    archivePanel.append(el('p','Результаты и цитаты хранятся на этом устройстве отдельно от дневника. Просмотр не расходует лимит.','zk-analysis-note'));
+    for(const record of rows){
+      const view=unpack(record.data,record.notes,record.periods);
+      const item=el('button','','zk-archive-item');
+      item.type='button';
+      item.dataset.read=record.readAt?'yes':'no';
+      const date=localText('span',completedLabel(record.analysedAt),'zk-archive-date');
+      const badge=el('span',record.readAt?'Прочитано':'Новый','zk-archive-state');
+      const heading=el('div','','zk-archive-item-top');heading.append(date,badge);
+      const title=localText('strong',view.insights[0]?.title||tr('Анализ без подтверждённых связей'),'zk-archive-title');
+      const range=localText('span',record.periods.map((p,i)=>
+        (record.periods.length===2?(i?tr('Предыдущий: '):tr('Текущий: ')):'')+analysedPeriodLabel(p,record.notes)).join(' · '),'zk-archive-date');
+      item.append(heading,title,range);
+      item.addEventListener('click',()=>openArchived(record));
+      archivePanel.append(item);
+    }
+    archivePanel.append(el('p','Архив не входит в резервную копию дневника. Если удалить данные сайта, архив исчезнет.','zk-analysis-note'),
+      archiveAction('Удалить весь архив',clearArchive,'zk-archive-delete'));
+  }
+  function renderOpened(record){
+    opened=record.id;
+    archivePanel.replaceChildren();
+    const top=el('div','','zk-archive-actions');
+    top.append(archiveAction('К архиву',()=>{listArchive();reloadArchive();}),
+      archiveAction('Удалить анализ',()=>removeArchived(record.id),'zk-archive-delete'));
+    const body=el('div','','zk-archive-detail');
+    archivePanel.append(top,body);
+    renderAnalysis(body,record);
+  }
+  async function openArchived(record){
+    renderOpened(record);
+    try{
+      const updated=await window.ZerkaloPatternsArchive.markRead(record.id);
+      if(updated)rows=rows.map(r=>r.id===updated.id?updated:r);
+      else if(opened===record.id){opened=null;await reloadArchive();}
+    }catch(_){if(opened===record.id)archiveMessage('Не удалось сохранить отметку о прочтении.');}
+  }
+  async function reloadArchive(){
+    const version=++loadVersion;
+    try{
+      const all=await window.ZerkaloPatternsArchive.list();
+      if(version!==loadVersion)return;
+      rows=all;archivedError=false;archiveLoaded=true;
+      // Never replace an unsaved result that is still visible.
+      if(!latest||latestSaved||rows.some(r=>r.id===latest.id)){
+        latest=rows[0]||null;latestSaved=Boolean(latest);
+        renderCurrent();
+      }
+      if(mode==='archive'&&!opened)listArchive();
+    }catch(_){
+      if(version!==loadVersion)return;
+      archivedError=true;
+      if(mode==='archive'&&!opened)listArchive();
+    }
+  }
+  function resetLatestAfterRemoval(id){
+    if(latest&&latestSaved&&(id===null||latest.id===id)){latest=null;latestSaved=false;renderCurrent();}
+  }
+  async function removeArchived(id){
+    if(!confirm('Удалить этот анализ из архива? Дневник и переписка не изменятся.'))return;
+    try{
+      await window.ZerkaloPatternsArchive.remove(id);
+      resetLatestAfterRemoval(id);
+      opened=null;await reloadArchive();
+    }catch(_){archiveMessage('Не удалось удалить анализ. Попробуй ещё раз.');}
+  }
+  async function clearArchive(){
+    if(!confirm('Удалить все сохранённые анализы? Это действие нельзя отменить. Дневник и переписка останутся.'))return;
+    try{
+      await window.ZerkaloPatternsArchive.clear();
+      resetLatestAfterRemoval(null);
+      opened=null;await reloadArchive();
+    }catch(_){archiveMessage('Не удалось удалить архив. Попробуй ещё раз.');}
+  }
+  currentTab.addEventListener('click',()=>{mode='current';syncTabs();renderCurrent();});
+  archiveTab.addEventListener('click',()=>{mode='archive';opened=null;syncTabs();listArchive();reloadArchive();});
+  document.addEventListener('zerkalo:analysis-saved',reloadArchive);
   document.addEventListener('zerkalo:language',()=>{
-    refresh(false);
-    if(lastAnalysisMeta?.node.isConnected){
-      const {node,analysedAt,notes,periods}=lastAnalysisMeta;
-      node.textContent=analysisMeta(analysedAt,notes,periods);
+    refresh();renderCurrent();
+    if(mode==='archive'){
+      const record=rows.find(r=>r.id===opened);
+      if(record)renderOpened(record);else listArchive();
     }
   });
-  period.addEventListener('change',refresh);
-  compare.addEventListener('change',refresh);
-  refresh();
+  period.addEventListener('change',()=>{refresh();show('');});
+  compare.addEventListener('change',()=>{refresh();show('');});
+  refresh();syncTabs();reloadArchive();
 
   async function analyse(){
     let entries;
@@ -304,9 +479,7 @@
     const periods=selectedPeriods();
     const accepted=allowed();
     const canSend=()=>!accepted||allowed();
-    button.disabled=true;
-    period.disabled=true;
-    compare.disabled=true;
+    busy=true;button.disabled=true;period.disabled=true;compare.disabled=true;syncTabs();
     try{
       show('ЗЕРКАЛО подготавливает записи…');
       const {notes,undated}=await snapshot(entries,periods,accepted,canSend);
@@ -318,52 +491,21 @@
       show(compare.checked?'ЗЕРКАЛО сравнивает периоды…':'ЗЕРКАЛО ищет связи между записями…');
       const data=await request(notes,periods,'',canSend);
       if(!data){show('Анализ отменён.');return;}
-      const analysedAt=Date.now();
-      const view=unpack(data,notes,periods);
-      const numbers=counts(notes,periods);
-      const sourceDetails=el('details','','zk-analysis-sources');
-      sourceDetails.append(el('summary',periods.length===2
-        ? 'Источники: '+numbers[0]+' сейчас · '+numbers[1]+' раньше'
-        : 'Источники: '+notes.length+' · дневник и общение'));
-      const info=el('div',summary(notes,periods),'small');
-      info.style.whiteSpace='pre-line';
-      sourceDetails.append(info);
-      const meta=el('div',analysisMeta(analysedAt,notes,periods),'zk-analysis-meta');
-      meta.dataset.zkRaw='';
-      // The displayed period stays tied to the completed request, not the selector.
-      lastAnalysisMeta={node:meta,analysedAt,notes:notes.map(n=>({t:n.t})),periods};
-      result.replaceChildren(meta,sourceDetails);
-      if(undated>0)result.append(el('p','Старые сообщения без дат сохранены, но не вошли в анализ.','zk-analysis-note'));
-      if(view.intro)result.append(el('p',view.intro,'zk-analysis-lead'));
-      if(view.fresh)result.append(el('h3','Что я замечаю сейчас','zk-analysis-section-title'));
-      for(const pattern of view.insights){
-        const card=el('article','','pattern zk-insight');
-        if(findingKind(pattern))card.append(el('p',tr(findingKind(pattern)),'small'));
-        if(pattern.title)card.append(el('h3',pattern.title,'zk-insight-title'));
-        card.append(el('p',pattern.observation,'zk-insight-text'));
-        if(pattern.uncertainty)card.append(el('p',tr('Что пока неясно: ')+pattern.uncertainty,'zk-insight-uncertainty'));
-        if(pattern.reflection)card.append(el('p',pattern.reflection,'zk-insight-reflection'));
-        const details=el('details');
-        details.append(el('summary','На чём основано'));
-        for(const entry of pattern.evidence){
-          const source=el('div','','card');
-          const group=periods.length===2&&!view.fresh?(indexOfPeriod(Date.parse(entry.date),periods)===1?tr('Предыдущий · '):tr('Текущий · ')):'';
-          source.append(el('div',group+sourceName(entry.source)+' · '+new Date(entry.date).toLocaleString(window.ZerkaloI18n.locale()),'date'));
-          const quote=el('div',entry.text);
-          quote.style.whiteSpace='pre-wrap'; quote.dataset.zkRaw='';
-          source.append(quote);
-          details.append(source);
-        }
-        card.append(details);
-        result.append(card);
+      const record=completedRecord(data,notes,periods,undated);
+      latest=record;latestSaved=false;
+      renderCurrent();
+      try{
+        await saveRecord(record);
+        if(latest?.id===record.id)latestSaved=true;
+        show('');
+        await reloadArchive();
+      }catch(_){
+        show('Не удалось сохранить анализ в архиве. Скопируй результат, чтобы не потерять его.');
       }
-      if(window.ZerkaloCopyButton)result.append(window.ZerkaloCopyButton(analysisText(data,notes,periods,undated,analysedAt),'Скопировать анализ','zk-analysis-copy'));
     }catch(error){
       show('Не удалось выполнить анализ: '+error.message);
     }finally{
-      button.disabled=false;
-      period.disabled=false;
-      compare.disabled=period.value==='all';
+      busy=false;button.disabled=false;period.disabled=false;refresh();syncTabs();
     }
   }
   button.addEventListener('click',event=>{

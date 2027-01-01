@@ -212,6 +212,27 @@
 Сегодня|Сьогодні|Today
 Вчера|Учора|Yesterday
 Без даты|Без дати|Date unknown
+Открываю архив…|Відкриваю архів…|Opening archive…
+Текущий анализ|Поточний аналіз|Current analysis
+Архив закономерностей|Архів закономірностей|Pattern archive
+К архиву|До архіву|Back to archive
+Прочитано|Прочитано|Read
+Новый|Новий|New
+Анализ без подтверждённых связей|Аналіз без підтверджених зв’язків|Analysis without confirmed connections
+Архив пока пуст. Следующий завершённый анализ появится здесь автоматически.|Архів поки порожній. Наступний завершений аналіз з’явиться тут автоматично.|The archive is empty. Your next completed analysis will appear here automatically.
+Результаты и цитаты хранятся на этом устройстве отдельно от дневника. Просмотр не расходует лимит.|Результати й цитати зберігаються на цьому пристрої окремо від щоденника. Перегляд не витрачає ліміт.|Results and quotes are stored on this device separately from your journal. Viewing does not use your allowance.
+Архив не входит в резервную копию дневника. Если удалить данные сайта, архив исчезнет.|Архів не входить до резервної копії щоденника. Якщо видалити дані сайту, архів зникне.|The archive is not part of the journal backup. Clearing site data will remove it.
+Удалить анализ|Видалити аналіз|Delete analysis
+Удалить весь архив|Видалити весь архів|Delete entire archive
+Удалить этот анализ из архива? Дневник и переписка не изменятся.|Видалити цей аналіз з архіву? Щоденник і листування не зміняться.|Delete this analysis from the archive? Your journal and conversations won't change.
+Удалить все сохранённые анализы? Это действие нельзя отменить. Дневник и переписка останутся.|Видалити всі збережені аналізи? Цю дію не можна скасувати. Щоденник і листування залишаться.|Delete all saved analyses? This cannot be undone. Your journal and conversations will remain.
+Не удалось открыть архив. Попробуй ещё раз.|Не вдалося відкрити архів. Спробуй ще раз.|Could not open the archive. Try again.
+Не удалось сохранить отметку о прочтении.|Не вдалося зберегти позначку про прочитання.|Could not save the read status.
+Не удалось удалить анализ. Попробуй ещё раз.|Не вдалося видалити аналіз. Спробуй ще раз.|Could not delete the analysis. Try again.
+Не удалось удалить архив. Попробуй ещё раз.|Не вдалося видалити архів. Спробуй ще раз.|Could not delete the archive. Try again.
+Не удалось сохранить анализ в архиве. Скопируй результат, чтобы не потерять его.|Не вдалося зберегти аналіз в архіві. Скопіюй результат, щоб не втратити його.|Could not save the analysis in the archive. Copy it so you don't lose it.
+Удалить все разговоры на этом устройстве, включая архив общения? Дневник, личные наблюдения и сохранённые анализы в архиве закономерностей останутся.|Видалити всі розмови на цьому пристрої, включно з архівом спілкування? Щоденник, особисті спостереження та збережені аналізи в архіві закономірностей залишаться.|Delete all conversations on this device, including their archive? Your journal, personal observations and saved pattern analyses will remain.
+Удалить все записи? Сначала скачай резервную копию, если они важны. Сохранённые анализы и цитаты в архиве закономерностей останутся.|Видалити всі записи? Спочатку завантаж резервну копію, якщо вони важливі. Збережені аналізи й цитати в архіві закономірностей залишаться.|Delete all entries? Download a backup first if they are important. Saved analyses and quotes in the pattern archive will remain.
 Анализ выполнен:|Аналіз виконано:|Analysis completed:
 Удалить|Видалити|Delete
 Дневник пока пуст. Оставь первую запись ниже.|Щоденник поки порожній. Залиш перший запис нижче.|Your journal is empty. Write your first entry below.

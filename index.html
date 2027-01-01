@@ -15,7 +15,7 @@
 <style>html:not([data-account-ready]) body{visibility:hidden!important}</style>
 <script src="/api/account?op=context"></script>
 <script src="/account-client.js?v=trial-1"></script>
-<script src="i18n.js?v=dates-1"></script>
+<script src="i18n.js?v=pattern-archive-1"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -178,6 +178,22 @@ body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
   font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px
 }
 #chatlog .zk-chat-copy:focus-visible{outline:2px solid var(--zk-accent,#aacbb7);outline-offset:2px}
+#minimalPatterns .zk-archive-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 18px}
+#minimalPatterns .zk-archive-tabs button{font-size:13px;min-width:0;line-height:1.25;padding:9px 6px}
+#minimalPatterns .zk-archive-tabs button[aria-pressed="true"]{background:var(--zk-accent);color:var(--zk-on);border-color:var(--zk-accent)}
+#minimalPatterns .zk-analysis-controls[hidden],#minimalPatterns #result[hidden],#minimalPatterns .zk-archive-panel[hidden],#minimalPatterns #send[hidden]{display:none!important}
+#minimalPatterns .zk-archive-item{display:block;width:100%;text-align:left;padding:13px;margin:0 0 9px;background:var(--zk-panel);border:1px solid var(--zk-line);border-radius:12px;overflow-wrap:anywhere}
+#minimalPatterns .zk-archive-item[data-read="no"]{border-left:3px solid var(--zk-accent)}
+#minimalPatterns .zk-archive-item[data-read="yes"]{background:var(--zk-soft)}
+#minimalPatterns .zk-archive-item-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+#minimalPatterns .zk-archive-state{color:var(--zk-muted);font-size:11px}
+#minimalPatterns .zk-archive-item[data-read="no"] .zk-archive-state{color:var(--zk-accent);font-weight:600}
+#minimalPatterns .zk-archive-item[data-read="no"] .zk-archive-state::before{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;margin-right:5px}
+#minimalPatterns .zk-archive-date{display:block;font-size:12px;color:var(--zk-muted);line-height:1.4}
+#minimalPatterns .zk-archive-title{display:block;font-family:Georgia,serif;font-weight:400;font-size:18px;line-height:1.25;margin:4px 0 7px;color:var(--zk-content)}
+#minimalPatterns .zk-archive-actions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+#minimalPatterns .zk-archive-delete{background:transparent;color:var(--zk-muted);font-size:13px}
+#minimalPatterns .zk-analysis-controls .zk-analysis-note:empty{display:none}
 #minimalPatterns .zk-analysis-copy{margin-top:10px;width:100%;background:transparent;color:var(--zk-accent);min-height:44px}
 
 #minimalPatterns .zk-analysis-sources{margin:2px 0 12px;padding:0;color:var(--zk-muted)}
@@ -679,7 +695,7 @@ body[data-design-theme="dark"] #sheet .zk-guide-delete .danger,body[data-design-
           <button id="restore" type="button" aria-describedby="zkRestoreInfo zkBackupLimit" data-zk-guide="restore" data-zk-raw>Восстановить дневник</button>
           <p id="zkRestoreInfo" class="note zk-guide-note" data-zk-guide="restoreInfo" data-zk-raw>Добавляет текст и даты записей из файла к текущему дневнику. Дубликаты возможны.</p>
         </div>
-        <p id="zkBackupLimit" class="note zk-guide-note" data-zk-guide="backupLimit" data-zk-raw>Важно: переписка, фотографии, личная память и настройки из этой копии не восстанавливаются.</p>
+        <p id="zkBackupLimit" class="note zk-guide-note" data-zk-guide="backupLimit" data-zk-raw>Важно: переписка, фотографии, личная память, настройки и архив закономерностей из этой копии не восстанавливаются.</p>
       </section>
       <input id="file" type="file" accept=".json,application/json" hidden>
       <div class="status" id="status" aria-live="polite"></div>
@@ -689,11 +705,11 @@ body[data-design-theme="dark"] #sheet .zk-guide-delete .danger,body[data-design-
         <h3 data-zk-guide="deleteHeading" data-zk-raw>Удаление данных</h3>
         <div class="zk-guide-action">
           <button class="danger" id="clear" type="button" aria-describedby="zkDeleteJournalInfo">Удалить все записи дневника</button>
-          <p id="zkDeleteJournalInfo" class="note zk-guide-note" data-zk-guide="deleteJournalInfo" data-zk-raw>Удаляет записи дневника. Переписка и личные наблюдения останутся.</p>
+          <p id="zkDeleteJournalInfo" class="note zk-guide-note" data-zk-guide="deleteJournalInfo" data-zk-raw>Удаляет записи дневника. Переписка, личные наблюдения и архив закономерностей останутся.</p>
         </div>
         <div class="zk-guide-action">
           <button class="danger" id="clearConversations" type="button" aria-describedby="zkDeleteChatInfo">Удалить историю общения</button>
-          <p id="zkDeleteChatInfo" class="note zk-guide-note" data-zk-guide="deleteChatInfo" data-zk-raw>Удаляет переписку и архив разговоров для анализа. Дневник и личные наблюдения останутся.</p>
+          <p id="zkDeleteChatInfo" class="note zk-guide-note" data-zk-guide="deleteChatInfo" data-zk-raw>Удаляет переписку и архив разговоров для анализа. Дневник, личные наблюдения и архив закономерностей останутся.</p>
         </div>
       </section>
     </div>
@@ -1087,7 +1103,7 @@ window.ZerkaloChatScroll=Object.freeze({
 });
 $('chatlog').addEventListener('scroll',()=>{if($('chatlog').clientHeight)savedChatTop=$('chatlog').scrollTop;},{passive:true});
 $('clearConversations').onclick=async()=>{
-  if($('chatsend').disabled||!confirm('Удалить все разговоры на этом устройстве, включая архив для закономерностей? Дневник и накопленные наблюдения останутся.'))return;
+  if($('chatsend').disabled||!confirm('Удалить все разговоры на этом устройстве, включая архив общения? Дневник, личные наблюдения и сохранённые анализы в архиве закономерностей останутся.'))return;
   $('chatsend').disabled=true;
   try{
     await window.ZerkaloChatPhoto?.clearHistory();
@@ -1098,7 +1114,6 @@ $('clearConversations').onclick=async()=>{
     window.ZerkaloChatScroll.reset();
     $('status').textContent='История общения удалена.';
     $('chatstatus').textContent='История общения удалена.';
-    $('result').replaceChildren();
   }catch(_){$('status').textContent='Не удалось удалить историю общения. Попробуй снова.';}
   finally{$('chatsend').disabled=Boolean(pendingMemory);}
 };
@@ -1647,12 +1662,11 @@ $('file').onchange=async()=>{
 };
 
 $('clear').onclick=()=>{
-  if(!confirm('Удалить все записи? Сначала скачай резервную копию, если они важны.'))return;
+  if(!confirm('Удалить все записи? Сначала скачай резервную копию, если они важны. Сохранённые анализы и цитаты в архиве закономерностей останутся.'))return;
   const old=entries;
   entries=[];
   if(persist()){
     render();
-    $('result').innerHTML='';
     $('status').textContent='Записи удалены.';
   }else{
     entries=old;
@@ -2296,7 +2310,8 @@ scrollChat();
   <script src="voice.js?v=mirror-1"></script>
   <script src="minimal-ui.js?v=journal-3"></script>
   <script src="diary-voice.js?v=account-1"></script>
-  <script src="patterns-ui.js?v=dates-1"></script>
+  <script src="patterns-archive.js?v=1"></script>
+  <script src="patterns-ui.js?v=pattern-archive-1"></script>
   <script src="diary-media.js?v=account-1"></script>
   <script src="photo-analysis.js?v=chat-photo-2"></script>
   <script src="chat-photo.js?v=account-2"></script>
@@ -2353,7 +2368,7 @@ scrollChat();
 <script id="zk-guide-localization">
 (() => {
   'use strict';
-  const strings={"memoryTitle":["Личная память","Особиста пам’ять","Personal memory"],"memoryInfo":["ЗЕРКАЛО может сохранять наблюдения о твоих привычках, ценностях и реакциях.","ДЗЕРКАЛО може зберігати спостереження про твої звички, цінності й реакції.","MIRROR can save observations about your habits, values and reactions."],"memoryToggle":["Накапливать и использовать наблюдения","Накопичувати та використовувати спостереження","Collect and use observations"],"memoryOff":["Если выключить, наблюдения перестанут учитываться, но не удалятся.","Якщо вимкнути, спостереження більше не враховуватимуться, але не видаляться.","Turning this off stops using observations without deleting them."],"memoryView":["Посмотреть мои наблюдения","Переглянути мої спостереження","View my observations"],"memoryExport":["Скачать мой цифровой профиль","Завантажити мій цифровий профіль","Download my digital profile"],"memoryExportInfo":["Файл содержит твои наблюдения, а не весь дневник и переписку. Он может содержать личные сведения.","Файл містить твої спостереження, а не весь щоденник і листування. Він може містити особисті відомості.","This file contains your observations, not your full journal or conversations. It may contain personal information."],"advanced":["Дополнительные возможности","Додаткові можливості","Advanced options"],"builtin":["Дополнительный опыт","Додатковий досвід","Additional experience"],"builtinInfo":["Выбери готовый жизненный опыт, который ЗЕРКАЛО будет учитывать в ответах. Загруженные ниже профили действуют отдельно.","Обери готовий життєвий досвід, який ДЗЕРКАЛО враховуватиме у відповідях. Завантажені нижче профілі діють окремо.","Choose built-in life experience for MIRROR to consider in its replies. Profiles uploaded below are independent."],"builtinNone":["Без встроенного опыта","Без вбудованого досвіду","No built-in experience"],"profiles":["Подключение цифровых профилей","Підключення цифрових профілів","Connect digital profiles"],"profilesInfo":["Загрузи файл JSON с дополнительным опытом, знаниями или особенностями общения. Галочки включают и отключают отдельные профили.","Завантаж файл JSON з додатковим досвідом, знаннями або особливостями спілкування. Позначки вмикають і вимикають окремі профілі.","Upload a JSON file containing additional experience, knowledge or communication preferences. Use the checkboxes to enable or disable individual profiles."],"profilesRemember":["Сохранять подключённые профили на устройстве","Зберігати підключені профілі на пристрої","Keep connected profiles on this device"],"profilesRememberInfo":["Если не включать, подключённые профили будут действовать только до обновления страницы.","Якщо не вмикати, підключені профілі діятимуть лише до оновлення сторінки.","If disabled, connected profiles last only until the page is refreshed."],"newChatInfo":["Начать общение с чистого листа. Предыдущий разговор остаётся в архиве для анализа.","Почати спілкування з чистого аркуша. Попередня розмова залишається в архіві для аналізу.","Start a fresh conversation. The previous conversation remains in the archive for analysis."],"backupHeading":["Резервная копия дневника","Резервна копія щоденника","Journal backup"],"backup":["Сохранить дневник","Зберегти щоденник","Save journal"],"backupInfo":["Скачать файл JSON с записями для хранения или переноса на другое устройство.","Завантажити файл JSON із записами для зберігання або перенесення на інший пристрій.","Download a JSON file with entries for safekeeping or transferring to another device."],"restore":["Восстановить дневник","Відновити щоденник","Restore journal"],"restoreInfo":["Добавляет текст и даты записей из файла к текущему дневнику. Дубликаты возможны.","Додає текст і дати записів із файлу до поточного щоденника. Можливі дублікати.","Adds entry text and dates from the file to your current journal. Duplicates are possible."],"backupLimit":["Важно: переписка, фотографии, личная память и настройки из этой копии не восстанавливаются.","Важливо: листування, фотографії, особиста пам’ять і налаштування з цієї копії не відновлюються.","Important: conversations, photos, personal memory and settings are not restored from this backup."],"deleteHeading":["Удаление данных","Видалення даних","Delete data"],"deleteJournalInfo":["Удаляет записи дневника. Переписка и личные наблюдения останутся.","Видаляє записи щоденника. Листування й особисті спостереження залишаться.","Deletes journal entries. Conversations and personal observations are kept."],"deleteChatInfo":["Удаляет переписку и архив разговоров для анализа. Дневник и личные наблюдения останутся.","Видаляє листування й архів розмов для аналізу. Щоденник та особисті спостереження залишаться.","Deletes conversations and the archive used for analysis. Journal entries and personal observations are kept."]};
+  const strings={"memoryTitle":["Личная память","Особиста пам’ять","Personal memory"],"memoryInfo":["ЗЕРКАЛО может сохранять наблюдения о твоих привычках, ценностях и реакциях.","ДЗЕРКАЛО може зберігати спостереження про твої звички, цінності й реакції.","MIRROR can save observations about your habits, values and reactions."],"memoryToggle":["Накапливать и использовать наблюдения","Накопичувати та використовувати спостереження","Collect and use observations"],"memoryOff":["Если выключить, наблюдения перестанут учитываться, но не удалятся.","Якщо вимкнути, спостереження більше не враховуватимуться, але не видаляться.","Turning this off stops using observations without deleting them."],"memoryView":["Посмотреть мои наблюдения","Переглянути мої спостереження","View my observations"],"memoryExport":["Скачать мой цифровой профиль","Завантажити мій цифровий профіль","Download my digital profile"],"memoryExportInfo":["Файл содержит твои наблюдения, а не весь дневник и переписку. Он может содержать личные сведения.","Файл містить твої спостереження, а не весь щоденник і листування. Він може містити особисті відомості.","This file contains your observations, not your full journal or conversations. It may contain personal information."],"advanced":["Дополнительные возможности","Додаткові можливості","Advanced options"],"builtin":["Дополнительный опыт","Додатковий досвід","Additional experience"],"builtinInfo":["Выбери готовый жизненный опыт, который ЗЕРКАЛО будет учитывать в ответах. Загруженные ниже профили действуют отдельно.","Обери готовий життєвий досвід, який ДЗЕРКАЛО враховуватиме у відповідях. Завантажені нижче профілі діють окремо.","Choose built-in life experience for MIRROR to consider in its replies. Profiles uploaded below are independent."],"builtinNone":["Без встроенного опыта","Без вбудованого досвіду","No built-in experience"],"profiles":["Подключение цифровых профилей","Підключення цифрових профілів","Connect digital profiles"],"profilesInfo":["Загрузи файл JSON с дополнительным опытом, знаниями или особенностями общения. Галочки включают и отключают отдельные профили.","Завантаж файл JSON з додатковим досвідом, знаннями або особливостями спілкування. Позначки вмикають і вимикають окремі профілі.","Upload a JSON file containing additional experience, knowledge or communication preferences. Use the checkboxes to enable or disable individual profiles."],"profilesRemember":["Сохранять подключённые профили на устройстве","Зберігати підключені профілі на пристрої","Keep connected profiles on this device"],"profilesRememberInfo":["Если не включать, подключённые профили будут действовать только до обновления страницы.","Якщо не вмикати, підключені профілі діятимуть лише до оновлення сторінки.","If disabled, connected profiles last only until the page is refreshed."],"newChatInfo":["Начать общение с чистого листа. Предыдущий разговор остаётся в архиве для анализа.","Почати спілкування з чистого аркуша. Попередня розмова залишається в архіві для аналізу.","Start a fresh conversation. The previous conversation remains in the archive for analysis."],"backupHeading":["Резервная копия дневника","Резервна копія щоденника","Journal backup"],"backup":["Сохранить дневник","Зберегти щоденник","Save journal"],"backupInfo":["Скачать файл JSON с записями для хранения или переноса на другое устройство.","Завантажити файл JSON із записами для зберігання або перенесення на інший пристрій.","Download a JSON file with entries for safekeeping or transferring to another device."],"restore":["Восстановить дневник","Відновити щоденник","Restore journal"],"restoreInfo":["Добавляет текст и даты записей из файла к текущему дневнику. Дубликаты возможны.","Додає текст і дати записів із файлу до поточного щоденника. Можливі дублікати.","Adds entry text and dates from the file to your current journal. Duplicates are possible."],"backupLimit":["Важно: переписка, фотографии, личная память, настройки и архив закономерностей из этой копии не восстанавливаются.","Важливо: листування, фотографії, особиста пам’ять, налаштування та архів закономірностей з цієї копії не відновлюються.","Important: conversations, photos, personal memory, settings and the pattern archive are not restored from this backup."],"deleteHeading":["Удаление данных","Видалення даних","Delete data"],"deleteJournalInfo":["Удаляет записи дневника. Переписка, личные наблюдения и архив закономерностей останутся.","Видаляє записи щоденника. Листування, особисті спостереження та архів закономірностей залишаться.","Deletes journal entries. Conversations, personal observations and the pattern archive are kept."],"deleteChatInfo":["Удаляет переписку и архив разговоров для анализа. Дневник, личные наблюдения и архив закономерностей останутся.","Видаляє листування й архів розмов для аналізу. Щоденник, особисті спостереження та архів закономірностей залишаться.","Deletes conversations and their source archive. Journal entries, personal observations and the pattern archive are kept."]};
   function refresh(){
     const lang=window.ZerkaloI18n?.lang?.()||'ru';
     const index=lang==='uk'?1:lang==='en'?2:0;
