@@ -291,6 +291,7 @@ IndexedDB недоступна|IndexedDB недоступна|IndexedDB unavaila
 Новая запись дневника|Новий запис щоденника|New journal entry
 Новая запись|Новий запис|New entry
 Книга|Книга|Book
+Меню дневника|Меню щоденника|Journal menu
 Обычный вид|Звичайний вигляд|Standard view
 Оформление старинной книги|Оформлення старовинної книги|Vintage book view
 Вернуть обычный вид дневника|Повернути звичайний вигляд щоденника|Return to the standard journal view
