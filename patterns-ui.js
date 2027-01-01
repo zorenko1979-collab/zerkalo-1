@@ -268,17 +268,10 @@
     period.append(option);
   }
   period.value='30';
-  const compare=el('input');
-  compare.type='checkbox';
-  compare.id='pattern-compare';
-  const compareLabel=el('label');
-  compareLabel.htmlFor=compare.id;
-  compareLabel.style.cssText='display:flex;align-items:center;gap:8px;margin:0 0 12px;min-height:36px;cursor:pointer';
-  compareLabel.append(compare,el('span','Сравнить с предыдущим периодом'));
   const rangeInfo=el('div','','small');
   rangeInfo.style.cssText='white-space:pre-line;margin:0 0 10px';
   const selectedPeriods=()=>period.value==='all'?range('all',1):
-    period.value==='90'?range('month',3,compare.checked):range('day',Number(period.value),compare.checked);
+    period.value==='90'?range('month',3):range('day',Number(period.value));
   const sourceInfo=el('div','Дневник и твои сообщения из Собеседника','small');
   sourceInfo.style.cssText='margin:0 0 12px';
   const tabs=el('div','','zk-archive-tabs');
@@ -288,7 +281,7 @@
   const controls=el('div','','zk-analysis-controls'), status=el('p','','zk-analysis-note');
   status.setAttribute('role','status');
   button.before(tabs,controls);
-  controls.append(label,period,compareLabel,rangeInfo,sourceInfo,button,status);
+  controls.append(label,period,rangeInfo,sourceInfo,button,status);
   const archivePanel=el('section','','zk-archive-panel');
   archivePanel.hidden=true;
   result.after(archivePanel);
@@ -304,11 +297,8 @@
     return node;
   }
   function refresh(){
-    if(period.value==='all') compare.checked=false;
-    compare.disabled=busy||period.value==='all';
-    rangeInfo.textContent=selectedPeriods().map((p,i)=>
-      (compare.checked?(i?tr('Предыдущий: '):tr('Текущий: ')):'')+periodLabel(p)).join('\n');
-    button.textContent=compare.checked?'Сравнить периоды':'Найти закономерности';
+    rangeInfo.textContent=selectedPeriods().map(periodLabel).join('\n');
+    button.textContent='Найти закономерности';
   }
   function renderAnalysis(target,record){
     const {data,notes,periods,undated,analysedAt}=record;
@@ -464,7 +454,6 @@
     }
   });
   period.addEventListener('change',()=>{refresh();show('');});
-  compare.addEventListener('change',()=>{refresh();show('');});
   refresh();syncTabs();reloadArchive();
 
   async function analyse(){
@@ -479,7 +468,7 @@
     const periods=selectedPeriods();
     const accepted=allowed();
     const canSend=()=>!accepted||allowed();
-    busy=true;button.disabled=true;period.disabled=true;compare.disabled=true;syncTabs();
+    busy=true;button.disabled=true;period.disabled=true;syncTabs();
     try{
       show('ЗЕРКАЛО подготавливает записи…');
       const {notes,undated}=await snapshot(entries,periods,accepted,canSend);
@@ -488,7 +477,7 @@
       if((!accepted||sourceCounts(notes).chat>0)&&!confirm(consentText(notes))){
         show('Анализ отменён.');return;
       }
-      show(compare.checked?'ЗЕРКАЛО сравнивает периоды…':'ЗЕРКАЛО ищет связи между записями…');
+      show('ЗЕРКАЛО ищет связи между записями…');
       const data=await request(notes,periods,'',canSend);
       if(!data){show('Анализ отменён.');return;}
       const record=completedRecord(data,notes,periods,undated);
