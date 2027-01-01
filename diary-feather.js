@@ -22,11 +22,13 @@
 
   const mirror=document.createElement('div');
   mirror.setAttribute('aria-hidden','true');
+  mirror.dataset.zkRaw='';
   mirror.style.cssText='position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;box-sizing:border-box;border:0;margin:0;max-width:none;min-width:0;height:auto;min-height:0;max-height:none;overflow:visible;white-space:pre-wrap;overflow-wrap:break-word;';
   document.body.append(mirror);
   const marker=document.createElement('span');
   const props=['fontFamily','fontSize','fontWeight','fontStyle','fontVariant','fontStretch','fontKerning','fontFeatureSettings','lineHeight','letterSpacing','wordSpacing','textIndent','textTransform','textAlign','direction','tabSize','paddingTop','paddingRight','paddingBottom','paddingLeft','whiteSpace','overflowWrap','wordBreak'];
-  let frame=null,writingTimer=null,composing=false;
+  let frame=null,writingTimer=null;
+  composer.dataset.featherEnabled=String(enabled);
 
   function hide(){
     feather.hidden=true;
@@ -34,9 +36,9 @@
     delete feather.dataset.writing;
   }
   function active(){
-    return enabled&&!composing&&document.body.dataset.diaryEditor==='expanded'&&
+    return enabled&&document.body.dataset.diaryEditor==='expanded'&&
       document.activeElement===input&&!input.disabled&&!input.readOnly&&
-      input.selectionStart!==null&&input.selectionStart===input.selectionEnd&&input.clientWidth>0;
+      typeof input.selectionEnd==='number'&&input.clientWidth>0;
   }
   function position(){
     frame=null;
@@ -45,11 +47,19 @@
     const style=getComputedStyle(input);
     for(const prop of props)mirror.style[prop]=style[prop];
     mirror.style.width=input.clientWidth+'px';
-    const caret=input.selectionStart;
+    // Android keyboards often maintain an active composition range for the whole word.
+    // Follow its end rather than hiding the feather while that word is being typed.
+    const caret=input.selectionEnd;
     // Include the text after the caret so words wrap just as in the textarea.
     marker.textContent=input.value.slice(caret)||'\u200b';
     mirror.replaceChildren(document.createTextNode(input.value.slice(0,caret)),marker);
-    const markerRect=marker.getClientRects()[0],mirrorRect=mirror.getBoundingClientRect();
+    let markerRect=marker.getClientRects()[0];
+    // Some engines do not lay out a final zero-width glyph during IME composition.
+    if(!markerRect||!markerRect.height&&markerRect.bottom===markerRect.top){
+      marker.textContent='.';
+      markerRect=marker.getClientRects()[0];
+    }
+    const mirrorRect=mirror.getBoundingClientRect();
     if(!markerRect){hide();return;}
     const box=input.getBoundingClientRect(),parent=composer.getBoundingClientRect();
     const x=box.left+input.clientLeft+markerRect.left-mirrorRect.left-input.scrollLeft;
@@ -59,7 +69,7 @@
     const clipLeft=Math.max(box.left,parent.left),clipRight=Math.min(box.right,parent.right);
     const clipTop=Math.max(box.top,parent.top),clipBottom=Math.min(box.bottom,parent.bottom);
     mirror.replaceChildren();
-    if(!Number.isFinite(x)||!Number.isFinite(y)||x<clipLeft-1||x>clipRight+1||glyphTop<clipTop-1||y>clipBottom+1){hide();return;}
+    if(!Number.isFinite(x)||!Number.isFinite(y)||x<clipLeft-1||x>clipRight+1||y<clipTop-1||glyphTop>clipBottom+1){hide();return;}
     feather.dataset.flipped=String(x+31>clipRight);
     feather.style.left=(x-parent.left-composer.clientLeft+composer.scrollLeft)+'px';
     feather.style.top=(y-parent.top-composer.clientTop+composer.scrollTop)+'px';
@@ -69,7 +79,7 @@
     if(frame===null)frame=requestAnimationFrame(position);
   }
   function onTyping(){
-    if(enabled&&!composing&&document.activeElement===input){
+    if(enabled&&document.activeElement===input){
       feather.dataset.writing='true';
       clearTimeout(writingTimer);
       writingTimer=setTimeout(()=>{delete feather.dataset.writing;},240);
@@ -80,14 +90,14 @@
   toggle.addEventListener('pointerdown',e=>{if(document.activeElement===input)e.preventDefault();});
   toggle.addEventListener('click',()=>{
     enabled=!enabled;toggle.setAttribute('aria-pressed',String(enabled));
+    composer.dataset.featherEnabled=String(enabled);
     try{window.ZerkaloStorage.setItem(KEY,enabled?'on':'off');}catch(_){}
     if(!enabled)hide();else schedule();
   });
   input.addEventListener('input',onTyping);
   for(const event of ['focus','click','keyup','select','scroll','pointerup'])input.addEventListener(event,schedule);
   input.addEventListener('blur',hide);
-  input.addEventListener('compositionstart',()=>{composing=true;hide();});
-  input.addEventListener('compositionend',()=>{composing=false;schedule();});
+  for(const event of ['compositionstart','compositionupdate','compositionend'])input.addEventListener(event,onTyping);
   document.addEventListener('selectionchange',()=>{if(document.activeElement===input)schedule();});
   composer.addEventListener('scroll',schedule,{passive:true});
   window.addEventListener('resize',schedule,{passive:true});
@@ -98,4 +108,7 @@
   observer.observe(document.body,{attributes:true,attributeFilter:['data-diary-editor']});
   observer.observe(input,{attributes:true,attributeFilter:['disabled','readonly']});
   document.addEventListener('zerkalo:language',schedule);
+  // Re-measure when the local handwriting font finishes loading.
+  document.fonts?.addEventListener('loadingdone',schedule);
+  document.fonts?.load('24px Caveat').then(schedule).catch(()=>{});
 })();

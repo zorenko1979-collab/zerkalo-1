@@ -201,3 +201,18 @@ body[data-minimal-tab="diary"][data-diary-editor="expanded"] #diaryMediaPreview 
 #diaryWritingFeather[data-writing="true"] svg{animation:diary-feather-write .18s ease-in-out infinite alternate}
 @keyframes diary-feather-write{from{transform:rotate(-4deg)}to{transform:rotate(5deg)}}
 @media(prefers-reduced-motion:reduce){#diaryWritingFeather[data-writing="true"] svg{animation:none}}
+
+/* Local OFL-licensed Caveat font: Cyrillic (including Ukrainian) and Latin handwriting.
+   Only the expanded editor changes; saved entries are kept in the normal diary font. */
+@font-face{
+  font-family:Caveat;src:url("fonts/caveat-regular.woff") format("woff");
+  font-weight:400;font-style:normal;font-display:swap;
+}
+body[data-minimal-tab="diary"][data-diary-editor="expanded"] #minimalDiary #diaryComposer[data-feather-enabled="true"] #input{
+  font-family:Caveat,system-ui,sans-serif;
+  font-weight:400;font-size:max(22px,calc(var(--chat-font) + 5px));line-height:1.45;
+  font-synthesis:none;
+}
+body[data-minimal-tab="diary"][data-diary-editor="expanded"] #minimalDiary #diaryComposer[data-feather-enabled="true"] #input::placeholder{
+  font-family:system-ui,sans-serif;font-size:max(16px,var(--chat-font));
+}
