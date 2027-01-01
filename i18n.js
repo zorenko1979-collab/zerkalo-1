@@ -290,6 +290,8 @@ IndexedDB недоступна|IndexedDB недоступна|IndexedDB unavaila
 Что сейчас у тебя в голове?|Що зараз у тебе в голові?|What's on your mind?
 Новая запись дневника|Новий запис щоденника|New journal entry
 Новая запись|Новий запис|New entry
+Эффект пера|Ефект пера|Feather effect
+Включить или выключить эффект пера|Увімкнути або вимкнути ефект пера|Toggle the feather effect
 Развернуть запись|Розгорнути запис|Expand entry
 Свернуть|Згорнути|Minimize
 Свернуть запись, не удаляя черновик|Згорнути запис, не видаляючи чернетку|Minimize without deleting the draft

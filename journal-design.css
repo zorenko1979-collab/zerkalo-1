@@ -176,3 +176,28 @@ body[data-minimal-tab="diary"][data-diary-editor="expanded"] #diaryMediaPreview 
   .diary-editor-title{font-size:20px}
   body[data-minimal-tab="diary"][data-diary-editor="expanded"] #minimalDiary #input{padding:5px 1px}
 }
+
+/* Decorative feather follows the native textarea caret without altering its text or selection. */
+#minimalDiary #diaryFeatherToggle{
+  width:34px;height:34px;min-height:34px;border:1px solid transparent;
+  background:transparent;border-radius:10px;padding:5px;display:grid;place-items:center;color:var(--zk-muted);flex:none;
+}
+#minimalDiary #diaryFeatherToggle[aria-pressed="true"]{
+  background:var(--zk-soft);color:var(--zk-accent);border-color:var(--zk-line);
+}
+#diaryFeatherToggle svg{width:22px;height:22px;color:currentColor}
+#diaryFeatherToggle:focus-visible{outline:2px solid var(--zk-accent);outline-offset:2px}
+#diaryWritingFeather{
+  position:absolute;left:0;top:0;width:32px;height:32px;z-index:2;
+  pointer-events:none;user-select:none;transform:translate(-3px,-29px);
+  color:var(--zk-accent);opacity:.9;
+}
+#diaryWritingFeather[data-flipped="true"]{transform:translate(-29px,-29px) scaleX(-1)}
+#diaryWritingFeather[hidden]{display:none!important}
+#diaryWritingFeather svg{display:block;width:32px;height:32px;transform-origin:3px 29px;overflow:visible}
+#diaryWritingFeather .feather-vane{fill:currentColor;stroke:var(--zk-panel);stroke-width:.8}
+#diaryWritingFeather .feather-quill{fill:none;stroke:var(--zk-panel);stroke-width:1.15;stroke-linecap:round}
+#diaryWritingFeather .feather-tip{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+#diaryWritingFeather[data-writing="true"] svg{animation:diary-feather-write .18s ease-in-out infinite alternate}
+@keyframes diary-feather-write{from{transform:rotate(-4deg)}to{transform:rotate(5deg)}}
+@media(prefers-reduced-motion:reduce){#diaryWritingFeather[data-writing="true"] svg{animation:none}}
