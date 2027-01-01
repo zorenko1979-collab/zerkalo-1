@@ -289,6 +289,11 @@ IndexedDB недоступна|IndexedDB недоступна|IndexedDB unavaila
 Записи дневника|Записи щоденника|Journal entries
 Что сейчас у тебя в голове?|Що зараз у тебе в голові?|What's on your mind?
 Новая запись дневника|Новий запис щоденника|New journal entry
+Новая запись|Новий запис|New entry
+Развернуть запись|Розгорнути запис|Expand entry
+Свернуть|Згорнути|Minimize
+Свернуть запись, не удаляя черновик|Згорнути запис, не видаляючи чернетку|Minimize without deleting the draft
+Очистить черновик? Несохранённый текст и вложение будут удалены.|Очистити чернетку? Незбережений текст і вкладення буде видалено.|Clear the draft? Unsaved text and attachments will be removed.
 Голос|Голос|Voice
 Записать голосом|Записати голосом|Record by voice
 Очистить черновик|Очистити чернетку|Clear draft
