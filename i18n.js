@@ -291,6 +291,12 @@ IndexedDB недоступна|IndexedDB недоступна|IndexedDB unavaila
 Новая запись дневника|Новий запис щоденника|New journal entry
 Новая запись|Новий запис|New entry
 Книга|Книга|Book
+О ЗЕРКАЛЕ|ПРО ДЗЕРКАЛО|ABOUT MIRROR
+ЗЕРКАЛО — персональный ИИ-спутник, который помогает тебе лучше понять себя, замечать свои мысли, эмоции и повторяющиеся закономерности жизни.|ДЗЕРКАЛО — персональний ШІ-супутник, який допомагає тобі краще зрозуміти себе, помічати свої думки, емоції та повторювані закономірності життя.|MIRROR is a personal AI companion that helps you understand yourself better and notice your thoughts, emotions and recurring patterns in your life.
+Веди дневник, общайся текстом или голосом, исследуй свои реакции и наблюдай, как меняешься со временем.|Веди щоденник, спілкуйся текстом або голосом, досліджуй свої реакції та спостерігай, як змінюєшся з часом.|Keep a journal, talk by text or voice, explore your reactions and see how you change over time.
+ЗЕРКАЛО не судит, не навязывает убеждений и не решает за тебя, как жить.|ДЗЕРКАЛО не засуджує, не нав’язує переконань і не вирішує за тебе, як жити.|MIRROR does not judge, impose beliefs or decide how you should live.
+Не учитель. Не наставник. Не судья.|Не вчитель. Не наставник. Не суддя.|Not a teacher. Not a mentor. Not a judge.
+Спутник, который помогает тебе увидеть себя.|Супутник, який допомагає тобі побачити себе.|A companion that helps you see yourself.
 Меню дневника|Меню щоденника|Journal menu
 Обычный вид|Звичайний вигляд|Standard view
 Оформление старинной книги|Оформлення старовинної книги|Vintage book view

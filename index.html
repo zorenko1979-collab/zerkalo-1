@@ -15,7 +15,7 @@
 <style>html:not([data-account-ready]) body{visibility:hidden!important}</style>
 <script src="/api/account?op=context"></script>
 <script src="/account-client.js?v=trial-1"></script>
-<script src="i18n.js?v=diary-book-2"></script>
+<script src="i18n.js?v=about-1"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -352,6 +352,7 @@ body.zk-mirror-active #zkMirrorControls{display:flex;flex:none;align-items:cente
 #sheet #individualityActive{font-weight:400;color:var(--zk-muted,currentColor);opacity:1}
 #sheet #individualityActive:empty{display:none}
 #sheet .zk-guide-advanced-body{border-top:1px solid var(--zk-line,#3c4740);padding:4px 13px 9px}
+#sheet #zkAbout p{font-size:14px;line-height:1.6;color:var(--zk-ink,currentColor);margin:10px 0}
 #sheet .zk-guide-advanced-body>label:not(.switch){font-weight:600;color:var(--zk-ink,currentColor);margin-top:15px}
 #sheet .zk-guide-action+ .zk-guide-action{border-top:1px solid var(--zk-line,#3c4740);padding-top:8px;margin-top:8px}
 #sheet .zk-guide-data .zk-guide-action button{margin:3px 0 0;min-height:48px;font-size:15px}
@@ -652,6 +653,19 @@ body[data-design-theme="dark"] #sheet .zk-guide-delete .danger,body[data-design-
       </details>
       <button id="newConversation" type="button" aria-describedby="zkNewChatInfo">➕ Новый разговор</button>
       <p id="zkNewChatInfo" class="note zk-guide-note" data-zk-guide="newChatInfo" data-zk-raw>Начать общение с чистого листа. Предыдущий разговор остаётся в архиве для анализа.</p>
+      <details class="card zk-guide-advanced" id="zkAbout">
+        <summary>
+          <span>О ЗЕРКАЛЕ</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 10 4 4 4-4"/></svg>
+        </summary>
+        <div class="zk-guide-advanced-body">
+          <p>ЗЕРКАЛО — персональный ИИ-спутник, который помогает тебе лучше понять себя, замечать свои мысли, эмоции и повторяющиеся закономерности жизни.</p>
+          <p>Веди дневник, общайся текстом или голосом, исследуй свои реакции и наблюдай, как меняешься со временем.</p>
+          <p>ЗЕРКАЛО не судит, не навязывает убеждений и не решает за тебя, как жить.</p>
+          <p><strong>Не учитель. Не наставник. Не судья.</strong></p>
+          <p><strong>Спутник, который помогает тебе увидеть себя.</strong></p>
+        </div>
+      </details>
       <section class="card zk-development" id="zkDevelopment" data-zk-raw aria-labelledby="zkDevelopmentTitle">
   <h3 id="zkDevelopmentTitle" data-dev-text="title">Развитие проекта</h3>
   <p class="note zk-dev-intro" data-dev-text="intro">Помоги ЗЕРКАЛУ стать лучше.</p>
