@@ -290,6 +290,10 @@ IndexedDB недоступна|IndexedDB недоступна|IndexedDB unavaila
 Что сейчас у тебя в голове?|Що зараз у тебе в голові?|What's on your mind?
 Новая запись дневника|Новий запис щоденника|New journal entry
 Новая запись|Новий запис|New entry
+Книга|Книга|Book
+Обычный вид|Звичайний вигляд|Standard view
+Оформление старинной книги|Оформлення старовинної книги|Vintage book view
+Вернуть обычный вид дневника|Повернути звичайний вигляд щоденника|Return to the standard journal view
 Эффект пера|Ефект пера|Feather effect
 Включить или выключить эффект пера|Увімкнути або вимкнути ефект пера|Toggle the feather effect
 Развернуть запись|Розгорнути запис|Expand entry
