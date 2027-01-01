@@ -36,12 +36,12 @@
 
   const diary=document.createElement('section');
   diary.id='minimalDiary';diary.className='minimalPage';
-  diary.innerHTML='<header class="journal-heading"><div id="journalDate"></div><h1>Мой дневник</h1></header><div id="diaryTimeline" aria-label="Записи дневника"></div><div id="diaryComposer"></div>';
+  diary.innerHTML='<header class="journal-heading"><div id="journalDate"></div><h1>Дневник</h1></header><div id="diaryTimeline" aria-label="Записи дневника"></div><div id="diaryComposer"></div>';
   app.insertBefore(diary,$('stage'));
   const updateDate=()=>{$('journalDate').textContent=new Date().toLocaleDateString(window.ZerkaloI18n.locale(),{weekday:'long',day:'numeric',month:'long'});};updateDate();document.addEventListener('zerkalo:language',updateDate);
   $('diaryTimeline').append($('entries'));
   $('entries').hidden=false;
-  $('input').placeholder='Что сейчас у тебя в голове?';
+  $('input').removeAttribute('placeholder');
   $('input').setAttribute('aria-label','Новая запись дневника');
   $('voice').textContent='Голос';
   $('voice').setAttribute('aria-label','Записать голосом');
@@ -114,7 +114,7 @@
 
   const chatHead=document.createElement('header');
   chatHead.id='journalChatHead';chatHead.className='journal-heading';
-  chatHead.innerHTML='<h1>Я слушаю.</h1>';
+  chatHead.innerHTML='<h1>Собеседник</h1>';
   app.insertBefore(chatHead,$('stage'));
 
   const patterns=document.createElement('section');
