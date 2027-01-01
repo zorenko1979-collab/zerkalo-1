@@ -81,9 +81,21 @@
 
   const indexOfPeriod = (t, periods) => periods.findIndex(p =>
     (p.start === null || Number(t) >= p.start) && Number(t) < p.end);
-  const prettyDate = t => new Date(t).toLocaleDateString(window.ZerkaloI18n.locale());
+  const prettyDate = t => new Date(Number(t)).toLocaleDateString(window.ZerkaloI18n.locale(),{day:'2-digit',month:'2-digit',year:'numeric'});
+  const completedLabel = t => tr('Анализ выполнен:')+' '+new Date(t).toLocaleString(window.ZerkaloI18n.locale(),{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const periodLabel = p => p.start === null ? tr('Всё время') :
     prettyDate(p.start) + ' — ' + prettyDate(p.end-1);
+  function analysedPeriodLabel(p,notes){
+    if(p.start!==null)return periodLabel(p);
+    const dates=notes.filter(n=>validTime(n.t)).map(n=>Number(n.t));
+    if(!dates.length)return periodLabel(p);
+    const first=prettyDate(Math.min(...dates)),last=prettyDate(Math.max(...dates));
+    return periodLabel(p)+' · '+(first===last?first:first+' — '+last);
+  }
+  function analysisMeta(t,notes,periods){
+    return completedLabel(t)+'\n'+tr('Период анализа')+': '+periods.map((p,i)=>
+      (periods.length===2?(i?tr('Предыдущий: '):tr('Текущий: ')):'')+analysedPeriodLabel(p,notes)).join(' · ');
+  }
   const counts = (notes, periods) => periods.map((p,i) =>
     notes.filter(e => indexOfPeriod(e.t,periods) === i).length);
   const sourceName = source => source==='chat'?tr('Собеседник'):tr('Дневник');
@@ -196,9 +208,9 @@
       (p.reflection?'\n'+p.reflection:'')+
       '\n'+tr('Основания: ')+evidence;
   }
-  function analysisText(data,notes,periods,undated){
+  function analysisText(data,notes,periods,undated,analysedAt=Date.now()){
     const view=unpack(data,notes,periods);
-    return [summary(notes,periods)+undatedNote(undated),
+    return [analysisMeta(analysedAt,notes,periods),summary(notes,periods)+undatedNote(undated),
       tr(view.intro),view.fresh?tr('Что я замечаю сейчас (не сравнение с прошлым)'):'',
       ...view.insights.map(formatFinding)].filter(Boolean).join('\n\n');
   }
@@ -268,7 +280,14 @@
     button.textContent=compare.checked?'Сравнить периоды':'Найти закономерности';
     if(reset)result.replaceChildren();
   }
-  document.addEventListener('zerkalo:language',()=>refresh(false));
+  let lastAnalysisMeta=null;
+  document.addEventListener('zerkalo:language',()=>{
+    refresh(false);
+    if(lastAnalysisMeta?.node.isConnected){
+      const {node,analysedAt,notes,periods}=lastAnalysisMeta;
+      node.textContent=analysisMeta(analysedAt,notes,periods);
+    }
+  });
   period.addEventListener('change',refresh);
   compare.addEventListener('change',refresh);
   refresh();
@@ -299,6 +318,7 @@
       show(compare.checked?'ЗЕРКАЛО сравнивает периоды…':'ЗЕРКАЛО ищет связи между записями…');
       const data=await request(notes,periods,'',canSend);
       if(!data){show('Анализ отменён.');return;}
+      const analysedAt=Date.now();
       const view=unpack(data,notes,periods);
       const numbers=counts(notes,periods);
       const sourceDetails=el('details','','zk-analysis-sources');
@@ -308,7 +328,11 @@
       const info=el('div',summary(notes,periods),'small');
       info.style.whiteSpace='pre-line';
       sourceDetails.append(info);
-      result.replaceChildren(sourceDetails);
+      const meta=el('div',analysisMeta(analysedAt,notes,periods),'zk-analysis-meta');
+      meta.dataset.zkRaw='';
+      // The displayed period stays tied to the completed request, not the selector.
+      lastAnalysisMeta={node:meta,analysedAt,notes:notes.map(n=>({t:n.t})),periods};
+      result.replaceChildren(meta,sourceDetails);
       if(undated>0)result.append(el('p','Старые сообщения без дат сохранены, но не вошли в анализ.','zk-analysis-note'));
       if(view.intro)result.append(el('p',view.intro,'zk-analysis-lead'));
       if(view.fresh)result.append(el('h3','Что я замечаю сейчас','zk-analysis-section-title'));
@@ -333,7 +357,7 @@
         card.append(details);
         result.append(card);
       }
-      if(window.ZerkaloCopyButton)result.append(window.ZerkaloCopyButton(analysisText(data,notes,periods,undated),'Скопировать анализ','zk-analysis-copy'));
+      if(window.ZerkaloCopyButton)result.append(window.ZerkaloCopyButton(analysisText(data,notes,periods,undated,analysedAt),'Скопировать анализ','zk-analysis-copy'));
     }catch(error){
       show('Не удалось выполнить анализ: '+error.message);
     }finally{
@@ -348,3 +372,4 @@
     if(event.isTrusted&&!button.disabled) analyse();
   },true);
 })();
+

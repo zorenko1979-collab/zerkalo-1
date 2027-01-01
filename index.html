@@ -15,7 +15,7 @@
 <style>html:not([data-account-ready]) body{visibility:hidden!important}</style>
 <script src="/api/account?op=context"></script>
 <script src="/account-client.js?v=trial-1"></script>
-<script src="i18n.js?v=chat-photo-2"></script>
+<script src="i18n.js?v=dates-1"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -161,6 +161,17 @@ body.sheet-open #sheetBackdrop{opacity:1;pointer-events:auto}
 <script src="chat-archive.js?v=account-1"></script>
 <style>
 #chatlog{overflow-anchor:none}
+#chatlog .zk-chat-day{
+  display:flex;align-items:center;justify-content:center;gap:10px;align-self:stretch;
+  color:var(--zk-muted,#bbb);font-size:12px;line-height:1.4;text-align:center;margin:12px 0 2px;
+  font-variant-numeric:tabular-nums
+}
+#chatlog .zk-chat-day::before,#chatlog .zk-chat-day::after{content:"";flex:1;height:1px;background:currentColor;opacity:.22}
+#chatlog .bubble[data-chat-time]::after{
+  content:attr(data-chat-time);display:block;text-align:right;color:var(--zk-muted,#bbb);
+  font-size:11px;line-height:1.4;margin-top:6px;white-space:nowrap;font-variant-numeric:tabular-nums
+}
+#minimalPatterns .zk-analysis-meta{margin:0 0 12px;color:var(--zk-muted);font-size:12px;line-height:1.6;white-space:pre-line}
 #chatlog .zk-chat-copy{
   flex:none;align-self:flex-start;min-height:40px;margin:-12px 0 0;padding:4px 8px;
   color:var(--zk-muted,#bbb);border:0;background:transparent;border-radius:9px;font:inherit;
@@ -994,14 +1005,57 @@ function makeCopyButton(text,label='Копировать',className='zk-chat-cop
   return b;
 }
 window.ZerkaloCopyButton=makeCopyButton;
-function chatBubble(kind,text,photoId=null,image=null){
+function chatDate(t){
+  if(t===null||t===undefined||t===''||!['number','string'].includes(typeof t))return null;
+  const n=Number(t);
+  return Number.isFinite(n)&&n>0&&n<=8640000000000000?new Date(n):null;
+}
+function chatDayKey(date){
+  return date?[date.getFullYear(),date.getMonth()+1,date.getDate()].join('-'):'unknown';
+}
+function chatDayLabel(date,now=new Date()){
+  const {t,locale}=window.ZerkaloI18n;
+  if(!date)return t('Без даты');
+  const yesterday=new Date(now);
+  yesterday.setDate(yesterday.getDate()-1);
+  const key=chatDayKey(date);
+  const label=key===chatDayKey(now)?t('Сегодня'):key===chatDayKey(yesterday)?t('Вчера'):'';
+  const day=date.toLocaleDateString(locale(),{day:'2-digit',month:'2-digit',year:'numeric'});
+  return label?label+' · '+day:day;
+}
+function chatTimeLabel(date){
+  return date.toLocaleTimeString(window.ZerkaloI18n.locale(),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+}
+function refreshChatDates(){
+  const log=$('chatlog');
+  log.querySelectorAll('.zk-chat-day').forEach(day=>{day.textContent=chatDayLabel(chatDate(day.dataset.chatAt));});
+  log.querySelectorAll('.bubble[data-chat-at]').forEach(bubble=>{
+    const date=chatDate(bubble.dataset.chatAt);
+    if(date)bubble.dataset.chatTime=chatTimeLabel(date);
+  });
+}
+function chatBubble(kind,text,photoId=null,image=null,t=null){
+  const log=$('chatlog'), date=chatDate(t), key=chatDayKey(date);
+  if(!log.childElementCount||log.dataset.zkChatDay!==key){
+    const day=document.createElement('div');
+    day.className='zk-chat-day';
+    day.dataset.zkRaw='';
+    day.dataset.chatAt=date?String(+date):'';
+    day.textContent=chatDayLabel(date);
+    log.appendChild(day);
+    log.dataset.zkChatDay=key;
+  }
   const element=document.createElement('div');
   element.className='bubble '+kind;
   element.textContent=(photoId||image)
     ? text.replace(/\n\[(?:Фото приложено к этому сообщению|Фото додано до цього повідомлення|Photo attached to this message)\]$/,'')
     : text;
   if(kind==='me'&&photoId)element.dataset.chatPhotoId=photoId;
-  $('chatlog').appendChild(element);
+  if(date){
+    element.dataset.chatAt=String(+date);
+    element.dataset.chatTime=chatTimeLabel(date);
+  }
+  log.appendChild(element);
   if(kind==='me'&&(photoId||image))window.ZerkaloChatPhoto?.mountStored(element,photoId,image);
   if(kind==='ai')$('chatlog').appendChild(makeCopyButton(text));
   return element;
@@ -1246,14 +1300,15 @@ let response = await sendRequest();
       try{await window.ZerkaloChatPhoto.save(turnId,sentImage);photoId=turnId;}
       catch(_){photoSaved=false;}
     }
-    const userNode=chatBubble('me',transcriptMessage,photoId,sentImage);
-    const replyNode=chatBubble('ai',reply);
+    const repliedAt=Date.now();
+    const userNode=chatBubble('me',transcriptMessage,photoId,sentImage,sentAt);
+    const replyNode=chatBubble('ai',reply,null,null,repliedAt);
     window.ZerkaloChatScroll.reply(sentImage?userNode:replyNode,follow);
 
     const analysisRequest=Boolean(selectedPeriods);
     chatHistory.push(
       {role:'user',content:transcriptMessage,t:sentAt,id:turnId,analysis:analysisRequest,...(photoId?{photoId}:{})},
-      {role:'assistant',content:reply,t:Date.now(),id:turnId}
+      {role:'assistant',content:reply,t:repliedAt,id:turnId}
     );
     chatHistory=chatHistory.slice(-200);
     let archiveSaved=true, recentSaved=true;
@@ -1606,13 +1661,16 @@ $('clear').onclick=()=>{
 
 load();
 render();
-document.addEventListener('zerkalo:language',()=>render(false));
+document.addEventListener('zerkalo:language',()=>{render(false);refreshChatDates();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshChatDates();});
+window.addEventListener('focus',refreshChatDates);
   
 chatHistory.forEach(item=>{
   chatBubble(
     item.role==='user'?'me':'ai',
     item.content,
-    item.role==='user'?(item.photoId||null):null
+    item.role==='user'?(item.photoId||null):null,
+    null,item.t
   );
 });
 
@@ -2238,7 +2296,7 @@ scrollChat();
   <script src="voice.js?v=mirror-1"></script>
   <script src="minimal-ui.js?v=journal-3"></script>
   <script src="diary-voice.js?v=account-1"></script>
-  <script src="patterns-ui.js?v=account-1"></script>
+  <script src="patterns-ui.js?v=dates-1"></script>
   <script src="diary-media.js?v=account-1"></script>
   <script src="photo-analysis.js?v=chat-photo-2"></script>
   <script src="chat-photo.js?v=account-2"></script>
@@ -2310,4 +2368,5 @@ scrollChat();
 </script>
 </body>
 </html>
+
 

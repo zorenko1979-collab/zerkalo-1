@@ -209,6 +209,10 @@
 Не удалось сохранить данные. Возможно, переполнено хранилище браузера.|Не вдалося зберегти дані. Можливо, сховище браузера переповнене.|Couldn't save data. Browser storage may be full.
 Сегодня,|Сьогодні,|Today,
 Вчера,|Учора,|Yesterday,
+Сегодня|Сьогодні|Today
+Вчера|Учора|Yesterday
+Без даты|Без дати|Date unknown
+Анализ выполнен:|Аналіз виконано:|Analysis completed:
 Удалить|Видалити|Delete
 Дневник пока пуст. Оставь первую запись ниже.|Щоденник поки порожній. Залиш перший запис нижче.|Your journal is empty. Write your first entry below.
 Удалить эту запись и её вложение?|Видалити цей запис і його вкладення?|Delete this entry and its attachment?
@@ -570,3 +574,4 @@ OpenAI не принял запрос|OpenAI не прийняв запит|Open
   observer.observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTRS});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',refresh,{once:true});else refresh();
 })();
+
