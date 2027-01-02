@@ -450,7 +450,80 @@ body.voice-on #voicebar{display:flex}
   const noLangHelp = l => 'Распознавание телефона не слышит ' + LANG_BY[l] + ' язык. ' + (PAID_OK ? 'Включите качественный голос (он понимает ' + LANG_BY[l] + ') или добавьте' : 'Добавьте') + ' язык в голосовой ввод ' + (ANDROID ? 'Google: Настройки → Система → Языки → Распознавание речи.' : 'устройства.');
   // acc — уже услышанная часть фразы. Если выбрана пауза длиннее короткой, после конца фразы
   // слушаем ещё (S.pause − 900) мс: продолжение склеивается, тишина — фраза уходит.
+  // Android: match the working journal recognizer (continuous capture), then submit
+  // the accumulated transcript after the selected pause. Never overlap recognizers.
+  function freeAndroidListen(g, acc = '') {
+    if (!V.on || g !== V.gen || F.rec) return;
+    const r = new SR(); F.rec = r;
+    const lang = langCode();
+    if (F.lang !== lang) { F.lang = lang; F.tag = F.deaf = F.fails = 0; }
+    r.lang = TAGS[lang][F.tag % 2]; r.continuous = true;
+    r.interimResults = true; r.maxAlternatives = 1;
+    let text = '', err = '', heard = false, ready = false, finishing = false;
+    let startTimer, stopTimer;
+    const startedAt = Date.now();
+    const live = () => V.on && g === V.gen && F.rec === r;
+    const join = () => [acc, text].filter(Boolean).join(' ').trim();
+    const clear = () => { clearTimeout(F.wait); clearTimeout(startTimer); clearTimeout(stopTimer); };
+    F.cancel = clear;
+    const end = (abort = false) => {
+      if (!live()) return;
+      clear(); F.rec = null; F.finish = F.cancel = null;
+      r.onresult = r.onerror = r.onend = r.onstart = r.onaudiostart = r.onspeechstart = r.onspeechend = null;
+      if (abort) try { r.abort(); } catch (_) {}
+      if (err === 'not-allowed' || err === 'service-not-allowed') return stop('Нет доступа к микрофону.');
+      if (join()) { F.fails = F.deaf = 0; return handleUtterance(join(), g); }
+      if (err === 'language-not-supported' || (heard && !err)) {
+        if (++F.deaf < 2) { F.tag++; return later(() => listen(g), 300); }
+        return stop(noLangHelp(lang));
+      }
+      if (err && err !== 'no-speech' && err !== 'aborted') return stop('Распознавание речи на этом устройстве недоступно. Можно продолжить текстом.');
+      F.fails = Date.now() - startedAt < 1500 ? (F.fails || 0) + 1 : 0;
+      if (F.fails >= 3) return stop('Распознавание речи на этом устройстве недоступно. Можно продолжить текстом.');
+      later(() => listen(g), 300);
+    };
+    const flush = () => {
+      if (!live() || finishing || !join()) return;
+      finishing = true; clearTimeout(F.wait); clearTimeout(startTimer);
+      stopTimer = later(() => end(true), 1800);
+      try { r.stop(); } catch (_) { end(true); }
+    };
+    F.finish = flush;
+    const arm = () => {
+      clearTimeout(F.wait);
+      if (live() && !finishing && join()) F.wait = later(flush, S.pause);
+    };
+    const micReady = () => {
+      if (!live()) return;
+      ready = true; clearTimeout(startTimer);
+      dlog('android continuous mic ready');
+    };
+    r.onstart = () => dlog('android continuous rec start');
+    r.onaudiostart = micReady;
+    r.onspeechstart = () => { if (!live()) return; micReady(); heard = true; clearTimeout(F.wait); };
+    r.onspeechend = () => { if (live()) arm(); };
+    r.onresult = e => {
+      if (!live()) return;
+      micReady(); heard = true;
+      text = Array.from(e.results, row => row[0]?.transcript || '').join(' ').trim();
+      if (join()) { setState('hearing', 'Слышу: ' + join(), modeLabel()); arm(); }
+    };
+    r.onerror = e => {
+      if (!live()) return;
+      err = e.error || 'error'; dlog('android continuous error', err);
+      // Some browser implementations omit onend after a fatal error.
+      clearTimeout(stopTimer); stopTimer = later(() => end(true), 1200);
+    };
+    r.onend = () => end();
+    setState('listening', 'Слушаю…', modeLabel());
+    startTimer = later(() => {
+      if (!live() || ready || heard) return;
+      err = 'audio-capture'; end(true);
+    }, 8000);
+    try { r.start(); } catch (_) { err = 'audio-capture'; end(true); }
+  }
   function freeListen(g, acc = '') {
+    if (ANDROID) return freeAndroidListen(g, acc);
     if (IOS && bar.dataset.st !== 'tap-go') { setState('tap', 'Нажмите круг и говорите', modeLabel()); return; }
     const r = new SR(); F.rec = r;
     const lang = langCode(); if (F.lang !== lang) { F.lang = lang; F.tag = F.deaf = 0; }
@@ -604,15 +677,16 @@ body.voice-on #voicebar{display:flex}
 
   async function start() {
     if (V.on) return;
-    unlockSpeech(); // синхронно, пока действует нажатие
     V.mode = S.mode === 'quality' && PAID_OK ? 'quality' : 'free';
+    // Android speech recognition must start directly, without a silent TTS utterance competing for audio focus.
+    if (!ANDROID || V.mode === 'quality') unlockSpeech();
     if (V.mode === 'free' && IOS && STANDALONE) { $('chatstatus').textContent = NO_FREE_HOME; return; }
     if (V.mode === 'free' && !FREE_OK) {
       $('chatstatus').textContent = 'Голосовой режим не поддерживается этим устройством. Можно общаться текстом.';
       return;
     }
     if (V.mode === 'quality') unlockAudio(); // тоже синхронно
-    V.on = true; const g=++V.gen; V.note = '';
+    V.on = true; const g=++V.gen; V.note = ''; if (V.mode === 'free' && ANDROID) F.fails = F.deaf = F.tag = 0;
     dlog('voice.js 2.23, start mode=' + V.mode, 'lang=' + S.lang, 'pause=' + S.pause, 'rate=' + S.rate, 'IOS=' + IOS, 'FREE_OK=' + FREE_OK, 'PAID_OK=' + PAID_OK);
     document.body.classList.add('voice-on'); btn.classList.add('on');
     setState('thinking', 'Включаю микрофон…', modeLabel());
@@ -638,6 +712,7 @@ body.voice-on #voicebar{display:flex}
     dlog('stop', reason || '');
     V.on = false; V.gen++;
     paidStop();
+    if (F.cancel) F.cancel(); F.cancel = F.finish = null;
     clearTimeout(F.wait);
     // iPhone дольше держит микрофон после abort(): сначала stop(), потом abort(), обработчики снимаем
     if (F.rec) { const r = F.rec; F.rec = null; r.onend = r.onerror = r.onresult = null; try { r.stop(); } catch (e) {} try { r.abort(); } catch (e) {} }
@@ -649,8 +724,9 @@ body.voice-on #voicebar{display:flex}
   btn.onclick = () => (V.on ? stop() : start());
   $('voiceStop').onclick = () => stop();
   $('voiceOrb').onclick = () => {
-    unlockSpeech();
+    if (!ANDROID || V.mode === 'quality') unlockSpeech();
     const st = bar.dataset.st;
+    if (st === 'hearing' && V.mode === 'free' && ANDROID && F.finish) return F.finish();
     if (st === 'speaking') return interrupt();
     if (st === 'tap') { bar.dataset.st = 'tap-go'; return freeListen(V.gen); }
     if (st === 'hearing' && V.mode === 'quality') { P.speaking = false; return finishPhrase(); } // «я закончил»
