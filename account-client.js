@@ -40,7 +40,10 @@
     const locale=i18n?.locale()||'ru-RU';
     const end=plan?.accessEndsAt?new Date(plan.accessEndsAt):null;
     const date=end&&!Number.isNaN(end.getTime())?end.toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'}):'';
-    if(plan?.status==='trial'){
+    if(plan?.status==='free'){
+      title.textContent=t('Бесплатный доступ');
+      note.textContent=t('ИИ доступен бесплатно в пределах дневных лимитов.');
+    }else if(plan?.status==='trial'){
       title.textContent=t('Пробный период · 5 дней');
       note.textContent=t('Доступ к ИИ до:')+' '+date;
     }else if(plan?.status==='subscription'){
@@ -50,7 +53,7 @@
       title.textContent=t('Пробный период закончился.');
       note.textContent=t('Дневник и резервные копии по-прежнему доступны. Оплата пока не подключена.');
     }else{
-      title.textContent=t('Не удалось проверить пробный период. Попробуй позже.');
+      title.textContent=t('Не удалось проверить доступ к ИИ. Попробуй позже.');
       note.textContent=t('Дневник и резервные копии по-прежнему доступны.');
     }
     for(const id of ['journalChatHead','minimalPatternBox']){
