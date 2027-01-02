@@ -505,7 +505,12 @@ body.voice-on #voicebar{display:flex}
     r.onresult = e => {
       if (!live()) return;
       micReady(); heard = true;
-      text = Array.from(e.results, row => row[0]?.transcript || '').join(' ').trim();
+   text = Array.from(e.results).reduce((acc, row) => {
+  const t = (row[0]?.transcript || '').trim();
+  if (!t || acc.endsWith(t)) return acc;
+  if (t.startsWith(acc)) return t;
+  return (acc + ' ' + t).trim();
+}, '');
       if (join()) { setState('hearing', 'Слышу: ' + join(), modeLabel()); arm(); }
     };
     r.onerror = e => {
